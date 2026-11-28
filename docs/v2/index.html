@@ -1399,9 +1399,12 @@ async function copiarTexto(t){ try{ await navigator.clipboard.writeText(t); toas
 function editorPresu(base){
   const c={...S.cond,...(base&&base.cond||{})}; const sel=new Set(base&&base.ids||[]);
   const disp=Object.values(S.locales).filter(l=>l.estado==="disponible"&&precioDe(l)).sort((a,b)=>PLANTAS.findIndex(p=>p.k===a.planta)-PLANTAS.findIndex(p=>p.k===b.planta)||ordenLoc(a,b));
+  const partes=String(base&&base.contacto||"").split(" · ").map(s=>s.trim()).filter(Boolean);
+  const conIni={email:partes.find(x=>/@/.test(x))||"",tel:partes.filter(x=>!/@/.test(x)).join(" ")};
   const ed=$("#presu-editor"); ed.hidden=false; ir("presupuestos");
   ed.innerHTML=`<div class="editor" style="margin-bottom:22px"><div class="form"><h3>Armar presupuesto</h3>
-    <div class="dos"><div><label for="p-cli">Cliente</label><input id="p-cli" value="${esc(base&&base.cliente)}"></div><div><label for="p-con">Teléfono / email</label><input id="p-con" value="${esc(base&&base.contacto)}"></div></div>
+    <label for="p-cli">Cliente</label><input id="p-cli" value="${esc(base&&base.cliente)}">
+    <div class="dos"><div><label for="p-tel">Teléfono <span class="muted">(obligatorio)</span></label><input id="p-tel" type="tel" inputmode="tel" placeholder="+54 9 11 …" value="${esc(conIni.tel)}"></div><div><label for="p-mail">Email <span class="muted">(opcional)</span></label><input id="p-mail" type="email" value="${esc(conIni.email)}"></div></div>
     <label for="p-buscar">${esc(plural(unidadLbl()))} disponibles (${disp.length})</label><input id="p-buscar" placeholder="Filtrar por código, ${esc(NIV().subgrupo.toLowerCase())}…">
     <div class="lista-locs" id="p-locs">${disp.map(l=>`<label data-q="${esc((l.codigo+" "+ubicTxt(l)+" "+(l.rubro||"")).toLowerCase())}"><input type="checkbox" value="${esc(l.id)}" ${sel.has(l.id)?"checked":""}> <b>${esc(l.codigo)}</b> <span class="muted">${esc(ubicCorta(l))} · ${esc(datoTile(l))}</span><span class="pr">${usd(precioDe(l))}</span></label>`).join("")}</div>
     <div class="tres"><div><label for="p-ant">Anticipo %</label><input id="p-ant" type="number" value="${c.anticipoPct}"></div><div><label for="p-cuo">Cuotas</label><input id="p-cuo" type="number" value="${c.cuotas}"></div><div><label for="p-hon">Honorarios %</label><input id="p-hon" type="number" step="0.5" value="${c.honorariosPct}"></div></div>
@@ -1410,7 +1413,7 @@ function editorPresu(base){
     <div class="pie"><button class="prim" id="p-guardar">Guardar presupuesto</button><button id="p-cancel">Cancelar</button></div></div>
     <div class="hoja-wrap"><div class="hoja" id="p-hoja"></div></div></div>`;
   const leer=()=>{ const ids=[...ed.querySelectorAll("#p-locs input:checked")].map(i=>i.value);
-    return {asesor:S.perfil||null,clienteId:(base&&base.clienteId)||null,cliente:$("#p-cli").value.trim(),contacto:$("#p-con").value.trim(),notas:$("#p-not").value.trim(),fecha:hoyISO(),vigencia:$("#p-vig").value,
+    return {asesor:S.perfil||null,clienteId:(base&&base.clienteId)||null,cliente:$("#p-cli").value.trim(),contacto:[$("#p-tel").value.trim(),$("#p-mail").value.trim()].filter(Boolean).join(" · "),notas:$("#p-not").value.trim(),fecha:hoyISO(),vigencia:$("#p-vig").value,
       cond:{anticipoPct:+$("#p-ant").value||0,cuotas:+$("#p-cuo").value||0,honorariosPct:+$("#p-hon").value||0,certificacionArs:+$("#p-cert").value||0},
       items:ids.map(id=>{const l=S.locales[id]; return {id,codigo:l.codigo,ubic:ubicTxt(l),m2:l.m2,usdM2:l.usdM2,precio:precioDe(l),rubro:l.rubro||""};})}; };
   const pint=()=>{ const p=leer(); $("#p-hoja").innerHTML=p.items.length?hojaHTML(p):`<div class="vacio" style="color:#666">Marcá una o más unidades a la izquierda para ver el presupuesto.</div>`; };
@@ -1418,6 +1421,7 @@ function editorPresu(base){
   $("#p-buscar").addEventListener("input",e=>{ const q=e.target.value.toLowerCase().trim(); ed.querySelectorAll("#p-locs label").forEach(l=>l.hidden=q&&!l.dataset.q.includes(q)); });
   $("#p-cancel").onclick=()=>{ ed.hidden=true; ed.innerHTML=""; };
   $("#p-guardar").onclick=async e=>{ const p=leer(); if(!p.items.length){toast("Elegí al menos una unidad");return;}
+    if(($("#p-tel").value.match(/\d/g)||[]).length<8){toast("Cargá el teléfono del cliente (se usa para enviarle el presupuesto por WhatsApp)");$("#p-tel").focus();return;}
     const info=await guardar("crearPresupuesto",[p],null,e.target); if(!info) return;
     ed.hidden=true; ed.innerHTML=""; toast("Presupuesto "+info.numero+" guardado");
     const nuevo=S.presus.find(x=>x.id===info.id); if(nuevo) verPresu(nuevo); };
