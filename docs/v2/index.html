@@ -276,7 +276,7 @@ a.btn{text-decoration:none;display:inline-block}
   <div class="resumen" id="resumen"></div>
 
   <section class="vista" id="v-proyectos">
-    <div class="barra"><h2>Proyectos</h2><label class="chk-in"><input type="checkbox" id="ver-archivados"> Ver archivados</label><button id="btn-admin" hidden>Administración</button><button class="prim" id="btn-nuevo-proy" hidden>Nuevo proyecto</button></div>
+    <div class="barra"><h2>Proyectos</h2><input id="proy-buscar" type="search" placeholder="Buscar proyecto, localidad, desarrolladora…" aria-label="Buscar proyectos" style="max-width:300px" autocomplete="off"><label class="chk-in"><input type="checkbox" id="ver-archivados"> Ver archivados</label><button id="btn-admin" hidden>Administración</button><button class="prim" id="btn-nuevo-proy" hidden>Nuevo proyecto</button></div>
     <div class="pgrid" id="proy-lista"><div class="vacio">Cargando proyectos…</div></div>
   </section>
 
@@ -805,9 +805,13 @@ function renderProyectos(){
   const caja = $("#proy-lista"); if (!caja) return;
   if (!S.uid || !(S.perfil && S.perfil.activo)) return;
   $("#btn-nuevo-proy").hidden = !can("proyectos_admin");
-  const lista = (S.proyectos || []).filter(p => S.verArchivados || p.estado !== "archivado");
+  const sinTilde = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = sinTilde(($("#proy-buscar").value || "").trim()).split(/\s+/).filter(Boolean);
+  const todos = (S.proyectos || []).filter(p => S.verArchivados || p.estado !== "archivado");
+  const lista = todos.filter(p => { const t = sinTilde([p.nombre, p.localidad, p.desarrolladora, p.direccion, p.descripcion, TIPOS_PROY[p.tipo]].join(" ")); return q.every(w => t.includes(w)); });
   if (!S.cargado) { caja.innerHTML = `<div class="vacio">Cargando proyectos…</div>`; return; }
-  if (!lista.length) { caja.innerHTML = `<div class="vacio">Todavía no hay proyectos.${esAdmin() ? " Tocá “Nuevo proyecto” para cargar el primero." : ""}</div>`; return; }
+  if (!todos.length) { caja.innerHTML = `<div class="vacio">Todavía no hay proyectos.${esAdmin() ? " Tocá “Nuevo proyecto” para cargar el primero." : ""}</div>`; return; }
+  if (!lista.length) { caja.innerHTML = `<div class="vacio">Ningún proyecto coincide con “${esc($("#proy-buscar").value.trim())}”.</div>`; return; }
   caja.innerHTML = lista.map(p => { const s = statsProyecto(p.id); const pct = s.n ? Math.round((s.g.vendido.length + s.g.reservado.length) / s.n * 100) : 0;
     return `<button class="pcard" data-pid="${esc(p.id)}">
       <div class="pfoto">${S.portadas && S.portadas[p.id] ? `<img src="${esc(S.portadas[p.id])}" alt="" loading="lazy">` : ilustracion(p.tipo)}</div>
@@ -822,6 +826,8 @@ $("#proy-lista").addEventListener("click", e => { const b = e.target.closest(".p
 $("#btn-nuevo-proy").onclick = () => editorProyecto(null);
 $("#btn-admin").onclick = () => ir("admin");
 $("#ver-archivados").onchange = e => { S.verArchivados = e.target.checked; renderProyectos(); };
+$("#proy-buscar").addEventListener("input", renderProyectos);
+$("#proy-buscar").addEventListener("keydown", e => { if (e.key === "Enter") { const b = document.querySelector("#proy-lista .pcard"); if (b && document.querySelectorAll("#proy-lista .pcard").length === 1) b.click(); } });
 
 /* ---------- resumen del proyecto ---------- */
 function renderResumen(){
