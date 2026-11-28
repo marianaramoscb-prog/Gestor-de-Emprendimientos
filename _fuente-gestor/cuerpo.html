@@ -828,7 +828,7 @@ function abrirLocal(id){
    <div class="tres">${(CAMPOS_TIPO[tipo] || []).map(campo).join("")}</div>
    <div class="dos"><div><label for="d-estado">Estado</label><select id="d-estado">${Object.entries(ESTADOS).map(([k, n]) => `<option value="${k}" ${l.estado === k ? "selected" : ""}>${n}</option>`).join("")}</select></div><div><label for="d-cliente">Cliente</label><input id="d-cliente" value="${esc(l.cliente)}"></div></div>
    <label for="d-notas">Notas</label><textarea id="d-notas" rows="2">${esc(l.notas)}</textarea>
-   <div class="pie"><button class="prim" id="d-guardar">${nueva ? "Crear " + esc(U.toLowerCase()) : "Guardar cambios"}</button>${!nueva && l.estado === "disponible" && can("reservar") ? `<button id="d-reservar">Reservar</button>` : ""}${!nueva && can("unidades_crear") ? `<button class="peligro" id="d-borrar">Borrar</button>` : ""}</div>
+   <div class="pie"><button class="prim" id="d-guardar">${nueva ? "Crear " + esc(U.toLowerCase()) : "Guardar cambios"}</button>${!nueva && l.estado === "disponible" && can("presupuestos_crear") ? `<button id="d-presu">Presupuestar</button>` : ""}${!nueva && l.estado === "disponible" && can("reservar") ? `<button id="d-reservar">Reservar</button>` : ""}${!nueva && can("unidades_crear") ? `<button class="peligro" id="d-borrar">Borrar</button>` : ""}</div>
    ${nueva ? "" : `<h4 style="margin:22px 0 6px">Presupuestos donde aparece</h4>${presus.length ? presus.map(p => `<div>${esc(p.numero)} · ${esc(p.cliente || "sin cliente")} <span class="pill p-${estadoPresu(p)}">${EST_PRESU[estadoPresu(p)]}</span></div>`).join("") : `<div class="muted">Ninguno</div>`}
    <h4 style="margin:16px 0 6px">Reservas</h4>${res.length ? res.map(r => `<div>${fmtF(r.fecha)} · ${esc(r.cliente)}${r.asesor ? ` · <span class="muted">${esc(r.asesor)}</span>` : ""} <span class="pill p-${esc(r.estado)}">${EST_RES[r.estado] || esc(r.estado)}</span></div>`).join("") : `<div class="muted">Ninguna</div>`}
    <div id="d-extras"><div class="muted" style="margin-top:18px">Cargando planos, fotos y comentarios…</div></div>
@@ -850,6 +850,10 @@ function abrirLocal(id){
     } else if (await guardar("guardarLocal", [l.id, c], U + " actualizado", e.target)) cerrarDrawer();
   };
   const r = $("#d-reservar"); if (r) r.onclick = () => { cerrarDrawer(); generadorReserva({ ids: [l.id] }); };
+  const pr = $("#d-presu"); if (pr) pr.onclick = () => {
+    if (!precioDe(S.locales[l.id])) { toast(`Cargá el precio (precio fijo o m² × USD/m²) y guardá antes de presupuestar`); $("#d-pl") && $("#d-pl").focus(); return; }
+    cerrarDrawer(); editorPresu({ ids: [l.id] });
+  };
   const b = $("#d-borrar"); if (b) b.onclick = async () => { if (b.dataset.conf !== "1") { b.dataset.conf = "1"; b.textContent = "¿Borrar? Tocá de nuevo"; return; } if (await guardar("borrarUnidad", [l.id], U + " borrado", b)) cerrarDrawer(); };
 }
 
