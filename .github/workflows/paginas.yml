@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: "*/15 * * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/p/**"]
 permissions:
   contents: write
 concurrency: paginas
