@@ -1174,17 +1174,17 @@ const PILL_CLI = { nuevo: "no_disponible", contactado: "abierto", visita: "abier
 const TIPOS_SEG = { nota: "Nota", llamada: "Llamada", whatsapp: "WhatsApp", email: "Email", visita: "Visita", reunion: "Reunión" };
 function renderClientes(){
   const caja = $("#cli-lista"); if (!caja) return;
-  const q = ($("#cli-buscar").value || "").toLowerCase().trim(), f = S.fCli || "activos", mios = !can("clientes_ver_todos") || $("#cli-mios").checked, hoy = hoyISO(); $("#cli-mios").closest("label").hidden = !can("clientes_ver_todos");
+  const q = ($("#cli-buscar").value || "").toLowerCase().trim(), f = S.fCli || "activos", verTodos = can("clientes_ver_todos") || esAdmin(), mios = !verTodos || $("#cli-mios").checked, hoy = hoyISO(); $("#cli-mios").closest("label").hidden = !verTodos;
   $("#f-cli").innerHTML = [["activos", "En curso"], ["todos", "Todos"], ...Object.entries(EST_CLI)].map(([k, n]) => `<button data-k="${k}" aria-pressed="${f === k}">${n}</button>`).join("");
   let cs = S.clientes.filter(c => (f === "todos" || (f === "activos" ? !["compro", "perdido"].includes(c.estado) : c.estado === f)) && (!mios || c.asesor_id === S.uid)
     && (!q || [c.nombre, c.telefono, c.email, c.interes, c.notas].join(" ").toLowerCase().includes(q)));
   cs.sort((a, b) => (a.proximo || "9999") < (b.proximo || "9999") ? -1 : (a.proximo || "9999") > (b.proximo || "9999") ? 1 : String(b.actualizado).localeCompare(String(a.actualizado)));
   const vencidos = S.clientes.filter(c => c.proximo && c.proximo <= hoy && !["compro", "perdido"].includes(c.estado)).length;
   $("#cli-aviso").innerHTML = vencidos ? `<span class="aviso">${vencidos} cliente${vencidos > 1 ? "s" : ""} con contacto pendiente para hoy o antes</span>` : "";
-  caja.innerHTML = cs.length ? `<table><thead><tr><th>Cliente</th><th>Estado</th><th>Interés</th><th>Próximo contacto</th><th>Asesor</th><th></th></tr></thead><tbody>${cs.map(c => `<tr>
+  caja.innerHTML = cs.length ? `<table><thead><tr><th>Cliente</th><th>Estado</th><th>Interés</th><th>Próximo contacto</th><th>Cargado por</th><th></th></tr></thead><tbody>${cs.map(c => `<tr>
     <td><b>${esc(c.nombre)}</b><div class="muted">${esc([c.telefono, c.email].filter(Boolean).join(" · "))}</div></td>
     <td><span class="pill p-${PILL_CLI[c.estado]}">${EST_CLI[c.estado]}</span></td><td>${esc(c.interes || "—")}${c.presupuesto_max ? `<div class="muted">hasta ${usd(c.presupuesto_max)}</div>` : ""}</td>
-    <td>${c.proximo ? `${fmtF(c.proximo)}${c.proximo <= hoy && !["compro", "perdido"].includes(c.estado) ? `<div class="aviso">Pendiente</div>` : ""}` : "—"}</td><td>${esc(c.asesor || "—")}</td>
+    <td>${c.proximo ? `${fmtF(c.proximo)}${c.proximo <= hoy && !["compro", "perdido"].includes(c.estado) ? `<div class="aviso">Pendiente</div>` : ""}` : "—"}</td><td>${esc(c.asesor || "—")}<div class="muted">${[c.origen ? "desde " + c.origen.toLowerCase() : "", c.creado ? fmtF(String(c.creado).slice(0, 10)) : ""].filter(Boolean).map(esc).join(" · ")}</div></td>
     <td><button data-cli="${esc(c.id)}">Abrir</button></td></tr>`).join("")}</tbody></table>` : `<div class="vacio">No hay clientes con ese filtro. Cargá el primero con “Nuevo cliente”.</div>`;
 }
 $("#f-cli").addEventListener("click", e => { const b = e.target.closest("button"); if (b) { S.fCli = b.dataset.k; renderClientes(); } });
