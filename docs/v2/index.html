@@ -119,6 +119,13 @@ td.num,th.num{text-align:right;white-space:nowrap}
 </style>
 <style>
 [hidden]{display:none!important}
+#plano-box{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#plano-box svg{display:block;width:100%;height:auto;touch-action:manipulation}
+.pl-lote{stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke;fill-opacity:.62;cursor:pointer;transition:fill-opacity .15s}
+.pl-lote:hover{fill-opacity:.92;stroke:#000;stroke-width:2}
+.pl-lote.disponible{fill:var(--disp)} .pl-lote.reservado{fill:var(--res)} .pl-lote.vendido{fill:var(--ven)} .pl-lote.no_disponible{fill:var(--nd)}
+.pl-lote.atenuado{fill-opacity:.06;stroke-opacity:.25}
+#plano-box .vacio{padding:24px}
 nav.tabs button{color:var(--on-brand);opacity:.7;background:transparent;border:0;padding:7px 12px;border-radius:6px;font-weight:500}
 nav.tabs button:hover{opacity:1}
 nav.tabs button[aria-current]{opacity:1;background:rgba(255,255,255,.14)}
@@ -278,11 +285,13 @@ a.btn{text-decoration:none;display:inline-block}
       <h2 id="t-unidades">Disponibilidad</h2>
       <div class="seg" id="f-planta"></div>
       <div class="seg" id="f-estado"></div>
+      <div class="seg" id="f-modo" hidden><button data-m="plano">Plano</button><button data-m="lista">Lista</button></div>
       <button id="btn-act">Actualizar</button>
       <button class="prim" id="btn-nueva-unidad" hidden>Nueva unidad</button>
     </div>
     <div class="leyenda"><span class="pill p-disponible">Disponible</span><span class="pill p-reservado">Reservado</span><span class="pill p-vendido">Vendido</span><span class="pill p-no_disponible">No disponible</span><span>Tocá una unidad para ver su ficha, planos, fotos y comentarios.</span></div>
     <div id="tablero"><div class="vacio">Cargando…</div></div>
+    <div id="plano-box" hidden></div>
   </section>
 
   <section class="vista" id="v-presupuestos" hidden>
@@ -843,8 +852,42 @@ function datoTile(l){
   if (t === "condominio") return [l.dormitorios ? l.dormitorios + " dorm" : "", num(l.m2Cub || l.m2) + " m²"].filter(Boolean).join(" · ");
   return num(l.m2) + " m²";
 }
+/* ---------- plano interactivo (proyectos con plano cargado) ---------- */
+S.modo = {}; S.planos = {};
+function modoActual(){ const pl = (P() || {}).plano; return pl && pl.img ? (S.modo[S.pid] || "plano") : "lista"; }
+$("#f-modo").addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (!b) return; S.modo[S.pid] = b.dataset.m; renderTablero(); });
+async function renderPlano(){
+  const box = $("#plano-box"), pid = S.pid, pl = (P() || {}).plano;
+  if (box.dataset.pid !== pid) {
+    box.dataset.pid = pid; box.innerHTML = `<div class="vacio">Cargando plano…</div>`;
+    try {
+      if (!S.planos[pid]) { const r = await fetch(pl.datos); if (!r.ok) throw new Error(r.status); S.planos[pid] = await r.json(); }
+    } catch (e) { box.dataset.pid = ""; box.innerHTML = `<div class="vacio">No se pudo cargar el plano.</div>`; return; }
+    if (S.pid !== pid) return;
+    const d = S.planos[pid];
+    box.innerHTML = `<svg viewBox="0 0 ${d.w} ${d.h}" xmlns="http://www.w3.org/2000/svg"><image href="${esc(pl.img)}" x="0" y="0" width="${d.w}" height="${d.h}"/>` +
+      Object.entries(d.lotes).map(([c, pts]) => `<polygon class="pl-lote" data-c="${esc(c)}" points="${pts.map(p => p.join(",")).join(" ")}"><title></title></polygon>`).join("") + `</svg>`;
+  }
+  const porCod = {}; Object.values(S.locales).forEach(l => { porCod[l.codigo] = l; });
+  box.querySelectorAll(".pl-lote").forEach(el => {
+    const l = porCod[el.dataset.c];
+    const est = l ? l.estado : "no_disponible";
+    const ve = l && (S.fEstado === "todos" || l.estado === S.fEstado) && (S.fPlanta === "todas" || l.planta === S.fPlanta);
+    el.setAttribute("class", `pl-lote ${est}${ve ? "" : " atenuado"}`);
+    el.firstChild.textContent = l ? `${unidadLbl()} ${l.codigo} · ${ESTADOS[l.estado] || l.estado}${l.cliente ? " · " + l.cliente : ""}${precioDe(l) ? " · " + usd(precioDe(l)) : ""}` : `${el.dataset.c} (sin cargar)`;
+  });
+}
+$("#plano-box").addEventListener("click", e => {
+  const el = e.target.closest(".pl-lote"); if (!el) return;
+  const l = Object.values(S.locales).find(x => x.codigo === el.dataset.c); if (l) abrirLocal(l.id);
+});
 function renderTablero(){
   renderFiltros();
+  const pl = (P() || {}).plano, modo = modoActual();
+  $("#f-modo").hidden = !(pl && pl.img);
+  $("#f-modo").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === modo));
+  $("#tablero").hidden = modo === "plano"; $("#plano-box").hidden = modo !== "plano";
+  if (modo === "plano") { renderPlano(); return; }
   const ls = Object.values(S.locales);
   if (!ls.length) { $("#tablero").innerHTML = `<div class="vacio">${S.cargado ? `Este proyecto todavía no tiene ${esc(plural(unidadLbl()).toLowerCase())}.${esAdmin() ? ` Cargalas una por una con “Nuevo ${esc(unidadLbl().toLowerCase())}” o importalas desde un Excel en la pestaña <b>Proyecto</b>.` : ""}` : "Cargando…"}</div>`; return; }
   let h = "";
