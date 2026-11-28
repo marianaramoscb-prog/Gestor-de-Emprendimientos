@@ -1264,7 +1264,8 @@ async function imagenPresu(p, formato){
 }
 const linkProyecto = pid => `https://pturdera.github.io/gestor-desarrollos/p/${pid}/`;
 function textoWhatsApp(p){ const c=p.cond, it=calcItems(p.items,c), ul=unidadLbl(), A=+c.anticipoPct>0, C=+c.cuotas>0;
-  const L=[`*Coldwell Banker · ${(P()||{}).nombre||""}*`, linkProyecto(S.pid), "", `*Presupuesto ${p.numero||""}*`];
+  // ?p=<número>: link distinto por presupuesto, así WhatsApp no reutiliza una vista previa vieja o fallida
+  const L=[`*Coldwell Banker · ${(P()||{}).nombre||""}*`, linkProyecto(S.pid) + (p.numero ? "?p=" + encodeURIComponent(p.numero) : ""), "",`*Presupuesto ${p.numero||""}*`];
   if (p.cliente) L.push(`Cliente: ${p.cliente}`);
   it.forEach(i=>{ L.push("", `*${ul} ${i.codigo}*`); if (i.ubic) L.push(i.ubic);
     L.push(`${i.m2?num(i.m2,2)+" m² · ":""}USD ${ent(i.precio)}`);
