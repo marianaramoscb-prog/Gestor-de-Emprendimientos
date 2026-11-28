@@ -865,7 +865,7 @@ async function renderPlano(){
     } catch (e) { box.dataset.pid = ""; box.innerHTML = `<div class="vacio">No se pudo cargar el plano.</div>`; return; }
     if (S.pid !== pid) return;
     const d = S.planos[pid];
-    box.innerHTML = `<svg viewBox="0 0 ${d.w} ${d.h}" xmlns="http://www.w3.org/2000/svg"><image href="${esc(pl.img)}" x="0" y="0" width="${d.w}" height="${d.h}"/>` +
+    box.innerHTML = `<svg viewBox="${(d.vb || [0, 0, d.w, d.h]).join(" ")}" xmlns="http://www.w3.org/2000/svg"><image href="${esc(pl.img)}" x="0" y="0" width="${d.w}" height="${d.h}"/>` +
       Object.entries(d.lotes).map(([c, pts]) => `<polygon class="pl-lote" data-c="${esc(c)}" points="${pts.map(p => p.join(",")).join(" ")}"><title></title></polygon>`).join("") + `</svg>`;
   }
   const porCod = {}; Object.values(S.locales).forEach(l => { porCod[l.codigo] = l; });
