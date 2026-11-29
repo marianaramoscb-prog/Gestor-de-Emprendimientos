@@ -123,7 +123,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 #plano-box svg{display:block;width:100%;height:auto;touch-action:manipulation}
 .pl-lote{stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke;fill-opacity:.62;cursor:pointer;transition:fill-opacity .15s}
 .pl-lote:hover{fill-opacity:.92;stroke:#000;stroke-width:2}
-.pl-lote.disponible{fill:var(--disp)} .pl-lote.reservado{fill:var(--res)} .pl-lote.vendido{fill:#F07A74} .pl-lote.no_disponible{fill:var(--nd)}
+.pl-lote.disponible{fill:var(--disp)} .pl-lote.reservado{fill:var(--res)} .pl-lote.vendido{fill:var(--ven)} .pl-lote.no_disponible{fill:var(--nd)}
 .pl-lote.atenuado{fill-opacity:.06;stroke-opacity:.25}
 #plano-box .vacio{padding:24px}
 nav.tabs button{color:var(--on-brand);opacity:.7;background:transparent;border:0;padding:7px 12px;border-radius:6px;font-weight:500}
@@ -439,7 +439,7 @@ $("#salir").onclick = async () => {
 
 /* Datos: se leen todos los proyectos activos de una vez (el sistema filtra por el proyecto elegido) */
 const mapUnidad = l => ({ id: l.id, pid: l.proyecto_id, codigo: l.codigo, planta: l.grupo, nave: l.subgrupo, tipo: l.tipo, m2: +l.m2 || 0, usdM2: l.usd_m2 == null ? null : +l.usd_m2, precioLista: l.precio_lista == null ? null : +l.precio_lista, precio: l.precio == null ? null : +l.precio,
-  estado: l.estado, cliente: l.cliente, rubro: l.rubro, notas: l.notas, orden: l.orden, ambientes: l.ambientes, dormitorios: l.dormitorios, banos: l.banos, m2Cub: l.m2_cubiertos, m2Semi: l.m2_semicubiertos, m2Ter: l.m2_terreno, frente: l.frente, fondo: l.fondo, orientacion: l.orientacion, cochera: l.cochera, color: (l.extras && l.extras.color) || null });
+  estado: l.estado, cliente: l.cliente, rubro: l.rubro, notas: l.notas, orden: l.orden, ambientes: l.ambientes, dormitorios: l.dormitorios, banos: l.banos, m2Cub: l.m2_cubiertos, m2Semi: l.m2_semicubiertos, m2Ter: l.m2_terreno, frente: l.frente, fondo: l.fondo, orientacion: l.orientacion, cochera: l.cochera });
 async function leerTodo(){
   const q = await Promise.all([
     sb.from("proyectos").select("*").order("orden").order("creado"),
@@ -880,7 +880,6 @@ async function renderPlano(){
     const est = l ? l.estado : "no_disponible";
     const ve = l && (S.fEstado === "todos" || l.estado === S.fEstado) && (S.fPlanta === "todas" || l.planta === S.fPlanta);
     el.setAttribute("class", `pl-lote ${est}${ve ? "" : " atenuado"}`);
-    if (l && l.color && l.estado === "disponible") el.style.fill = l.color; else el.style.removeProperty("fill");
     el.firstChild.textContent = l ? `${unidadLbl()} ${l.codigo} · ${ESTADOS[l.estado] || l.estado}${l.cliente ? " · " + l.cliente : ""}${precioDe(l) ? " · " + usd(precioDe(l)) : ""}` : `${el.dataset.c} (sin cargar)`;
   });
 }
