@@ -123,7 +123,7 @@ td.num,th.num{text-align:right;white-space:nowrap}
 #plano-box svg{display:block;width:100%;height:auto;touch-action:manipulation}
 .pl-lote{stroke:#fff;stroke-width:1.2;vector-effect:non-scaling-stroke;fill-opacity:.62;cursor:pointer;transition:fill-opacity .15s}
 .pl-lote:hover{fill-opacity:.92;stroke:#000;stroke-width:2}
-.pl-lote.disponible{fill:var(--disp)} .pl-lote.reservado{fill:var(--res)} .pl-lote.vendido{fill:var(--ven)} .pl-lote.no_disponible{fill:var(--nd)}
+.pl-lote.disponible{fill:var(--disp)} .pl-lote.reservado{fill:var(--res)} .pl-lote.vendido{fill:#F07A74} .pl-lote.no_disponible{fill:var(--nd)}
 .pl-lote.atenuado{fill-opacity:.06;stroke-opacity:.25}
 #plano-box .vacio{padding:24px}
 nav.tabs button{color:var(--on-brand);opacity:.7;background:transparent;border:0;padding:7px 12px;border-radius:6px;font-weight:500}
@@ -880,7 +880,7 @@ async function renderPlano(){
     const est = l ? l.estado : "no_disponible";
     const ve = l && (S.fEstado === "todos" || l.estado === S.fEstado) && (S.fPlanta === "todas" || l.planta === S.fPlanta);
     el.setAttribute("class", `pl-lote ${est}${ve ? "" : " atenuado"}`);
-    if (l && l.color) el.style.fill = l.color; else el.style.removeProperty("fill");
+    if (l && l.color && l.estado === "disponible") el.style.fill = l.color; else el.style.removeProperty("fill");
     el.firstChild.textContent = l ? `${unidadLbl()} ${l.codigo} · ${ESTADOS[l.estado] || l.estado}${l.cliente ? " · " + l.cliente : ""}${precioDe(l) ? " · " + usd(precioDe(l)) : ""}` : `${el.dataset.c} (sin cargar)`;
   });
 }
