@@ -1296,7 +1296,7 @@ function formaPago(c){ const a=+c.anticipoPct||0, n=+c.cuotas||0;
 function calcItems(items,c){ return items.map(i=>{ const anticipo=i.precio*c.anticipoPct/100; const cuota=c.cuotas?(i.precio-anticipo)/c.cuotas:0; return {...i,anticipo,cuota}; }); }
 function hojaHTML(p){
   const c=p.cond, it=calcItems(p.items,c); const sum=k=>it.reduce((s,i)=>s+(i[k]||0),0); const vA=+c.anticipoPct>0, vC=+c.cuotas>0;
-  const conds=[["Forma de pago",formaPago(c)],["Moneda","Dólares estadounidenses"]]; if(+c.honorariosPct>0) conds.push(["A la firma: honorarios inmobiliarios",num(c.honorariosPct)+"%"]); if(+c.certificacionArs>0) conds.push(["Certificación de firmas (aprox.)",`${ars(c.certificacionArs)} por ${unidadLbl().toLowerCase()}`]);
+  const conds=[["Forma de pago",formaPago(c)],["Moneda","Dólares estadounidenses"]]; if(+c.honorariosPct>0) conds.push(["A la firma: honorarios inmobiliarios",`${num(c.honorariosPct)}% = USD ${ent(sum("precio")*(+c.honorariosPct)/100)}`]); if(+c.certificacionArs>0) conds.push(["Certificación de firmas (aprox.)",`${ars(c.certificacionArs)} por ${unidadLbl().toLowerCase()}`]);
   return `<table class="h-cab"><tr><td style="width:78px"><img src="${LOGO}" alt="Coldwell Banker"></td><td><div class="h-t">Presupuesto</div><div class="h-s">${esc([(P()||{}).nombre,(P()||{}).localidad].filter(Boolean).join(" · "))}</div></td><td class="h-n"><b>${esc(p.numero||"Borrador")}</b>${fmtF(p.fecha)}</td></tr></table>
   <table class="h-cli"><tr><td><b>Cliente:</b> ${esc(p.cliente||"—")}${p.contacto?` · ${esc(p.contacto)}`:""}</td><td style="text-align:right"><b>Vigente hasta:</b> ${fmtF(p.vigencia)}</td></tr>
   ${p.asesor&&p.asesor.nombre?`<tr class="h-ase"><td colspan="2"><b>Asesor:</b> ${esc(p.asesor.nombre)}${contactoTxt(p.asesor)?` · ${esc(contactoTxt(p.asesor))}`:""}</td></tr>`:""}</table>
@@ -1400,9 +1400,10 @@ function textoWhatsApp(p){ const c=p.cond, it=calcItems(p.items,c), ul=unidadLbl
     if (A) L.push(`Anticipo ${num(c.anticipoPct)}%: USD ${ent(i.anticipo)}`);
     if (C) L.push(`${c.cuotas} cuotas de USD ${ent(i.cuota)}`); });
   if (it.length>1) L.push("", `*Total: ${it.length} ${plural(ul).toLowerCase()} · USD ${ent(it.reduce((s,i)=>s+(+i.precio||0),0))}*`);
-  const firma=[+c.honorariosPct>0?`${num(c.honorariosPct)}% honorarios inmobiliarios`:"", +c.certificacionArs>0?`Certificación de firmas: ${ars(c.certificacionArs)} por ${ul.toLowerCase()} (aprox.)`:""].filter(Boolean);
+  const firma=[+c.honorariosPct>0?`${num(c.honorariosPct)}% honorarios inmobiliarios: USD ${ent(it.reduce((s,i)=>s+(+i.precio||0),0)*(+c.honorariosPct)/100)}`:"", +c.certificacionArs>0?`Certificación de firmas: ${ars(c.certificacionArs)} por ${ul.toLowerCase()} (aprox.)`:""].filter(Boolean);
   if (firma.length) L.push("", "*A la firma*", ...firma);
   if (p.vigencia) L.push("", `Vigente hasta ${fmtF(p.vigencia)}`);
+  if (p.asesor&&p.asesor.nombre) { L.push("", p.asesor.nombre); if (p.asesor.telefono) L.push(p.asesor.telefono); if (p.asesor.email) L.push(p.asesor.email); }
   return L.join("\n"); }
 async function copiarTexto(t){ try{ await navigator.clipboard.writeText(t); toast("Copiado"); }catch(e){ abrirDrawer(`<div class="cab"><h3>Copiá el texto</h3><button id="d-x">Cerrar</button></div><textarea id="d-txt" rows="16">${esc(t)}</textarea>`); $("#d-x").onclick=cerrarDrawer; $("#d-txt").select(); } }
 function editorPresu(base){
