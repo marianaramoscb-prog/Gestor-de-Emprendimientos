@@ -1284,7 +1284,6 @@ function textoWhatsApp(p){ const c=p.cond, it=calcItems(p.items,c), ul=unidadLbl
   const firma=[+c.honorariosPct>0?`${num(c.honorariosPct)}% honorarios inmobiliarios`:"", +c.certificacionArs>0?`Certificación de firmas: ${ars(c.certificacionArs)} por ${ul.toLowerCase()} (aprox.)`:""].filter(Boolean);
   if (firma.length) L.push("", "*A la firma*", ...firma);
   if (p.vigencia) L.push("", `Vigente hasta ${fmtF(p.vigencia)}`);
-  if (p.asesor&&p.asesor.nombre) { L.push("", `*Te atiende:* ${p.asesor.nombre}`); if (p.asesor.telefono) L.push(p.asesor.telefono); if (p.asesor.email) L.push(p.asesor.email); }
   return L.join("\n"); }
 async function copiarTexto(t){ try{ await navigator.clipboard.writeText(t); toast("Copiado"); }catch(e){ abrirDrawer(`<div class="cab"><h3>Copiá el texto</h3><button id="d-x">Cerrar</button></div><textarea id="d-txt" rows="16">${esc(t)}</textarea>`); $("#d-x").onclick=cerrarDrawer; $("#d-txt").select(); } }
 function editorPresu(base){
