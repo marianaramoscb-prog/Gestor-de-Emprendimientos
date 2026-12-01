@@ -836,9 +836,9 @@ function renderResumen(){
   const tot = a => a.reduce((s, l) => s + (precioDe(l) || 0), 0), m2 = a => a.reduce((s, l) => s + (l.m2 || 0), 0);
   const presVig = S.presus.filter(p => estadoPresu(p) === "abierto").length; const U = plural(unidadLbl());
   $("#resumen").innerHTML = ls.length ? `
-   <div class="kpi disp"><div class="l">Disponibles</div><div class="n">${g.disponible.length}</div><div class="s">${usd(tot(g.disponible))} · ${num(m2(g.disponible))} m²</div></div>
-   <div class="kpi res"><div class="l">Reservad${/a$/i.test(unidadLbl()) ? "a" : "o"}s</div><div class="n">${g.reservado.length}</div><div class="s">${usd(tot(g.reservado))}</div></div>
-   <div class="kpi ven"><div class="l">Vendid${/a$/i.test(unidadLbl()) ? "a" : "o"}s</div><div class="n">${g.vendido.length}</div><div class="s">${usd(tot(g.vendido))} · ${ls.length ? Math.round(g.vendido.length / ls.length * 100) : 0}% de ${esc(U.toLowerCase())}</div></div>
+   <div class="kpi disp"><div class="l">Disponibles</div><div class="n">${g.disponible.length}</div></div>
+   <div class="kpi res"><div class="l">Reservad${/a$/i.test(unidadLbl()) ? "a" : "o"}s</div><div class="n">${g.reservado.length}</div></div>
+   <div class="kpi ven"><div class="l">Vendid${/a$/i.test(unidadLbl()) ? "a" : "o"}s</div><div class="n">${g.vendido.length}</div><div class="s">${ls.length ? Math.round(g.vendido.length / ls.length * 100) : 0}% de ${esc(U.toLowerCase())}</div></div>
    <div class="kpi"><div class="l">Presupuestos vigentes</div><div class="n">${presVig}</div><div class="s">${S.reservas.filter(r => r.estado === "activa").length} reservas activas</div></div>` : "";
 }
 
