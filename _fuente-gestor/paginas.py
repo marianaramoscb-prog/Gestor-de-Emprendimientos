@@ -6,7 +6,7 @@ import os, re, json, html, urllib.request
 B = os.path.dirname(os.path.abspath(__file__)); RAIZ = os.path.dirname(B)
 src = open(os.path.join(B, "armar.py")).read()
 SB_URL = re.search(r'SB_URL = "([^"]+)"', src).group(1); SB_KEY = re.search(r'SB_KEY = "([^"]+)"', src).group(1)
-SITIO = "https://pturdera.github.io/gestor-desarrollos"
+SITIO = "https://marianaramoscb-prog.github.io/Gestor-de-Emprendimientos"
 req = urllib.request.Request(SB_URL + "/rest/v1/rpc/proyectos_publicos", data=b"{}", method="POST",
   headers={"apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY, "Content-Type": "application/json"})
 proys = json.load(urllib.request.urlopen(req, timeout=30))

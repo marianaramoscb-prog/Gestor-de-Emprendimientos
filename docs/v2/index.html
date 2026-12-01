@@ -1390,7 +1390,7 @@ async function imagenPresu(p, formato){
   g.fillStyle = "#8a909b"; g.font = '500 20px "Inter", Arial, sans-serif'; g.textAlign = "right"; g.fillText(p ? `Presupuesto ${p.numero || ""} · Coldwell Banker` : "Coldwell Banker", W - 44, FH + 212); g.textAlign = "left";
   return await new Promise((ok, mal) => cv.toBlob(b => b ? ok(b) : mal(new Error("No se pudo generar la imagen")), formato || "image/png", .85));
 }
-const linkProyecto = pid => `https://pturdera.github.io/gestor-desarrollos/p/${pid}/`;
+const linkProyecto = pid => `https://marianaramoscb-prog.github.io/Gestor-de-Emprendimientos/p/${pid}/`;
 function textoWhatsApp(p){ const c=p.cond, it=calcItems(p.items,c), ul=unidadLbl(), A=+c.anticipoPct>0, C=+c.cuotas>0;
   // ?p=<número>: link distinto por presupuesto, así WhatsApp no reutiliza una vista previa vieja o fallida
   const L=[`*Coldwell Banker · ${(P()||{}).nombre||""}*`, linkProyecto(S.pid) + (p.numero ? "?p=" + encodeURIComponent(p.numero) : ""), "",`*Presupuesto ${p.numero||""}*`];
