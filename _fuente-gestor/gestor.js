@@ -32,7 +32,7 @@ function ir(v, pid){
   const enProy = v !== "proyectos";
   $("nav.tabs").hidden = !enProy; $("#volver").hidden = !enProy; $("#resumen").hidden = !enProy || !["locales", "presupuestos", "reservas"].includes(v);
   const p = P();
-  $("#tit").textContent = enProy && p ? p.nombre : "Gestor de desarrollos";
+  $("#tit").textContent = enProy && p ? p.nombre : "Gestor de Emprendimientos";
   $("#sub").textContent = enProy && p ? [TIPOS_PROY[p.tipo], p.localidad].filter(Boolean).join(" · ") : "Coldwell Banker";
   document.querySelector('nav.tabs button[data-v="locales"]').textContent = (NIV().unidad || "Unidad") + "es".replace(/^es$/, "") && plural(unidadLbl());
   try { history.replaceState(null, "", enProy ? `#${S.pid}/${v}` : "#"); } catch (e) {}

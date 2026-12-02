@@ -8,8 +8,8 @@ memb = "data:image/jpeg;base64," + base64.b64encode(open(B + "/membrete.jpg", "r
 css = "\n".join(open(CB + "/reservas-cb.html").read().split("\n")[4:111])
 head = ('<!DOCTYPE html>\n<html lang="es" spellcheck="false">\n<head>\n<meta charset="utf-8">\n'
   '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
-  '<title>Gestor de desarrollos · Coldwell Banker</title>\n<meta name="robots" content="noindex, nofollow">\n'
-  '<meta name="theme-color" content="#15171a">\n<meta name="apple-mobile-web-app-title" content="Desarrollos CB">\n'
+  '<title>Gestor de Emprendimientos · Coldwell Banker</title>\n<meta name="robots" content="noindex, nofollow">\n'
+  '<meta name="theme-color" content="#15171a">\n<meta name="apple-mobile-web-app-title" content="Emprendimientos CB">\n'
   '<link rel="icon" href="' + logo + '">\n<link rel="apple-touch-icon" href="' + logo + '">\n'
   '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Inter:wght@400;500;600&family=Carlito:wght@400;700&display=swap">\n')
 cuerpo = open(B + "/cuerpo.html").read().replace("__LOGO__", logo).replace("__MEMBRETE__", memb).replace("__SB_URL__", SB_URL).replace("__SB_KEY__", SB_KEY)

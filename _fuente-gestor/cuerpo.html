@@ -144,7 +144,7 @@ a.btn{text-decoration:none;display:inline-block}
 <header class="top"><div class="wrap">
   <img src="__LOGO__" alt="Coldwell Banker">
   <button id="volver" hidden title="Volver a los proyectos">← Proyectos</button>
-  <div class="tit-caja"><h1 id="tit">Gestor de desarrollos</h1><div class="sub" id="sub">Coldwell Banker</div></div>
+  <div class="tit-caja"><h1 id="tit">Gestor de Emprendimientos</h1><div class="sub" id="sub">Coldwell Banker</div></div>
   <button id="yo" title="Mis datos de contacto">Mis datos</button>
   <button id="salir" title="Cerrar sesión en este dispositivo">Salir</button>
   <nav class="tabs" aria-label="Secciones">
@@ -220,7 +220,7 @@ a.btn{text-decoration:none;display:inline-block}
 
 <div class="login" id="login" hidden>
   <form id="f-login" autocomplete="on" novalidate>
-    <div class="marca"><img src="__LOGO__" alt="Coldwell Banker"><div><h2>Gestor de desarrollos</h2><div class="muted">Coldwell Banker</div></div></div>
+    <div class="marca"><img src="__LOGO__" alt="Coldwell Banker"><div><h2>Gestor de Emprendimientos</h2><div class="muted">Coldwell Banker</div></div></div>
     <div data-modo="crear"><label for="l-nombre">Nombre y apellido</label><input id="l-nombre" autocomplete="name"></div>
     <div data-modo="crear"><label for="l-tel">Teléfono / WhatsApp</label><input id="l-tel" type="tel" autocomplete="tel"></div>
     <div data-modo="entrar crear olvide"><label for="l-mail">Email</label><input id="l-mail" type="email" name="email" autocomplete="username" inputmode="email"></div>
@@ -631,7 +631,7 @@ function ir(v, pid){
   const enProy = !!S.pid && v !== "proyectos";
   $("nav.tabs").hidden = !enProy; $("#volver").hidden = v === "proyectos"; $("#resumen").hidden = !enProy || !["locales", "presupuestos", "reservas"].includes(v);
   const p = P();
-  $("#tit").textContent = enProy && p ? p.nombre : (v === "admin" ? "Administración" : "Gestor de desarrollos");
+  $("#tit").textContent = enProy && p ? p.nombre : (v === "admin" ? "Administración" : "Gestor de Emprendimientos");
   $("#sub").textContent = enProy && p ? [TIPOS_PROY[p.tipo], p.localidad].filter(Boolean).join(" · ") : (v === "admin" ? "Cuentas, perfiles y accesos" : "Coldwell Banker");
   document.querySelector('nav.tabs button[data-v="locales"]').textContent = plural(unidadLbl());
   if (v === "proyecto") renderProyectoTab();
