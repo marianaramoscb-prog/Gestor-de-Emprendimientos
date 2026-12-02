@@ -6,6 +6,8 @@
 .pl-lote:hover{fill-opacity:.92;stroke:#000;stroke-width:2}
 .pl-lote.disponible{fill:var(--disp)} .pl-lote.reservado{fill:var(--res)} .pl-lote.vendido{fill:var(--ven)} .pl-lote.no_disponible{fill:var(--nd)}
 .pl-lote.atenuado{fill-opacity:.06;stroke-opacity:.25}
+.pl-lote.rev{fill:#2e6fd1} .pl-lote.fin{fill:#2e9e5b} .pl-lote.sin{fill:#9aa0a8;fill-opacity:.35}
+#leg-precio{margin-bottom:8px}
 #plano-box .vacio{padding:24px}
 nav.tabs button{color:var(--on-brand);opacity:.7;background:transparent;border:0;padding:7px 12px;border-radius:6px;font-weight:500}
 nav.tabs button:hover{opacity:1}
@@ -167,11 +169,13 @@ a.btn{text-decoration:none;display:inline-block}
       <div class="seg" id="f-planta"></div>
       <div class="seg" id="f-estado"></div>
       <div class="seg" id="f-modo" hidden><button data-m="plano">Plano</button><button data-m="lista">Lista</button></div>
+      <div class="seg" id="f-color" hidden><button data-c="estado">Por estado</button><button data-c="precio">Por tipo de precio</button></div>
       <button id="btn-act">Actualizar</button>
       <button class="prim" id="btn-nueva-unidad" hidden>Nueva unidad</button>
     </div>
     <div class="leyenda"><span class="pill p-disponible">Disponible</span><span class="pill p-reservado">Reservado</span><span class="pill p-vendido">Vendido</span><span class="pill p-no_disponible">No disponible</span><span>Tocá una unidad para ver su ficha, planos, fotos y comentarios.</span></div>
     <div id="tablero"><div class="vacio">Cargando…</div></div>
+    <div class="leyenda" id="leg-precio" hidden><span class="pill" style="background:#2e6fd1;color:#fff">En reventa</span><span class="pill" style="background:#2e9e5b;color:#fff">Financiado</span><span class="pill">Sin precio cargado</span><span>Reventa y financiado: precios de lista del barrio. Tocá un lote para ver las condiciones.</span></div>
     <div id="plano-box" hidden></div>
   </section>
 
@@ -320,7 +324,7 @@ $("#salir").onclick = async () => {
 
 /* Datos: se leen todos los proyectos activos de una vez (el sistema filtra por el proyecto elegido) */
 const mapUnidad = l => ({ id: l.id, pid: l.proyecto_id, codigo: l.codigo, planta: l.grupo, nave: l.subgrupo, tipo: l.tipo, m2: +l.m2 || 0, usdM2: l.usd_m2 == null ? null : +l.usd_m2, precioLista: l.precio_lista == null ? null : +l.precio_lista, precio: l.precio == null ? null : +l.precio,
-  estado: l.estado, cliente: l.cliente, rubro: l.rubro, notas: l.notas, orden: l.orden, ambientes: l.ambientes, dormitorios: l.dormitorios, banos: l.banos, m2Cub: l.m2_cubiertos, m2Semi: l.m2_semicubiertos, m2Ter: l.m2_terreno, frente: l.frente, fondo: l.fondo, orientacion: l.orientacion, cochera: l.cochera });
+  estado: l.estado, cliente: l.cliente, rubro: l.rubro, notas: l.notas, orden: l.orden, ambientes: l.ambientes, dormitorios: l.dormitorios, banos: l.banos, m2Cub: l.m2_cubiertos, m2Semi: l.m2_semicubiertos, m2Ter: l.m2_terreno, frente: l.frente, fondo: l.fondo, orientacion: l.orientacion, cochera: l.cochera, extras: l.extras || {} });
 async function leerTodo(){
   const q = await Promise.all([
     sb.from("proyectos").select("*").order("orden").order("creado"),
@@ -740,9 +744,23 @@ function datoTile(l){
   return num(l.m2) + " m²";
 }
 /* ---------- plano interactivo (proyectos con plano cargado) ---------- */
-S.modo = {}; S.planos = {};
+S.modo = {}; S.planos = {}; S.colorPlano = "estado";
 function modoActual(){ const pl = (P() || {}).plano; return pl && pl.img ? (S.modo[S.pid] || "plano") : "lista"; }
 $("#f-modo").addEventListener("click", e => { const b = e.target.closest("button[data-m]"); if (!b) return; S.modo[S.pid] = b.dataset.m; renderTablero(); });
+$("#f-color").addEventListener("click", e => { const b = e.target.closest("button[data-c]"); if (!b) return; S.colorPlano = b.dataset.c; renderTablero(); });
+/* precios por tipo (proyectos con lista de reventa / financiado): se guardan en unidades.extras */
+function preciosTipo(l){
+  const x = (l && l.extras) || {};
+  return { reventa: x.reventa && x.reventa.precio_usd != null ? x.reventa : null, financiado: x.financiado || null };
+}
+function txtTipos(l){
+  const t = preciosTipo(l), partes = [];
+  if (t.reventa) partes.push(`Reventa ${usd(t.reventa.precio_usd)}${t.reventa.disposicion ? " · " + t.reventa.disposicion : ""}`);
+  if (t.financiado) partes.push(`Financiado ${usd(t.financiado.precio_usd)} (anticipo ${usd(t.financiado.anticipo_usd)}, ${t.financiado.cuotas} cuotas de ${usd(t.financiado.cuota_usd)})`);
+  return partes.join(" · ");
+}
+function claseTipo(l){ const t = preciosTipo(l); return t.reventa ? "rev" : t.financiado ? "fin" : "sin"; }
+function hayPreciosTipo(){ return Object.values(S.locales).some(l => { const t = preciosTipo(l); return t.reventa || t.financiado; }); }
 async function renderPlano(){
   const box = $("#plano-box"), pid = S.pid, pl = (P() || {}).plano;
   if (box.dataset.pid !== pid) {
@@ -760,8 +778,9 @@ async function renderPlano(){
     const l = porCod[el.dataset.c];
     const est = l ? l.estado : "no_disponible";
     const ve = l && (S.fEstado === "todos" || l.estado === S.fEstado) && (S.fPlanta === "todas" || l.planta === S.fPlanta);
-    el.setAttribute("class", `pl-lote ${est}${ve ? "" : " atenuado"}`);
-    el.firstChild.textContent = l ? `${unidadLbl()} ${l.codigo} · ${ESTADOS[l.estado] || l.estado}${l.cliente ? " · " + l.cliente : ""}${precioDe(l) ? " · " + usd(precioDe(l)) : ""}` : `${el.dataset.c} (sin cargar)`;
+    const cls = S.colorPlano === "precio" ? (l ? claseTipo(l) : "sin") : est;
+    el.setAttribute("class", `pl-lote ${cls}${ve ? "" : " atenuado"}`);
+    el.firstChild.textContent = l ? `${unidadLbl()} ${l.codigo} · ${ESTADOS[l.estado] || l.estado}${l.cliente ? " · " + l.cliente : ""}${precioDe(l) ? " · " + usd(precioDe(l)) : ""}${txtTipos(l) ? " · " + txtTipos(l) : ""}` : `${el.dataset.c} (sin cargar)`;
   });
 }
 $("#plano-box").addEventListener("click", e => {
@@ -774,6 +793,10 @@ function renderTablero(){
   $("#f-modo").hidden = !(pl && pl.img);
   $("#f-modo").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.m === modo));
   $("#tablero").hidden = modo === "plano"; $("#plano-box").hidden = modo !== "plano";
+  const conTipos = hayPreciosTipo();
+  $("#f-color").hidden = !(modo === "plano" && conTipos);
+  $("#f-color").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === S.colorPlano));
+  $("#leg-precio").hidden = !(modo === "plano" && conTipos && S.colorPlano === "precio");
   if (modo === "plano") { renderPlano(); return; }
   const ls = Object.values(S.locales);
   if (!ls.length) { $("#tablero").innerHTML = `<div class="vacio">${S.cargado ? `Este proyecto todavía no tiene ${esc(plural(unidadLbl()).toLowerCase())}.${esAdmin() ? ` Cargalas una por una con “Nuevo ${esc(unidadLbl().toLowerCase())}” o importalas desde un Excel en la pestaña <b>Proyecto</b>.` : ""}` : "Cargando…"}</div>`; return; }
@@ -788,7 +811,7 @@ function renderTablero(){
       if (!vis.length) continue;
       const disp = enNave.filter(l => l.estado === "disponible").length;
       h += `<div class="nave"><div class="t"><span>${n !== "" && n != null ? esc(NIV().subgrupo + " " + n) : "&nbsp;"}</span><span>${disp}/${enNave.length} libres</span></div><div class="locs">` +
-        vis.map(l => `<button class="loc ${esc(l.estado)}" data-id="${esc(l.id)}" title="${esc(l.codigo + " · " + (ESTADOS[l.estado] || l.estado) + (l.cliente ? " · " + l.cliente : ""))}"><b>${esc(l.codigo)}</b><span>${esc(datoTile(l))}</span><span>${precioDe(l) ? "$" + Math.round(precioDe(l) / 1000) + "k" : "s/precio"}</span></button>`).join("") + `</div></div>`;
+        vis.map(l => `<button class="loc ${esc(l.estado)}" data-id="${esc(l.id)}" title="${esc(l.codigo + " · " + (ESTADOS[l.estado] || l.estado) + (l.cliente ? " · " + l.cliente : "") + (txtTipos(l) ? " · " + txtTipos(l) : ""))}"><b>${esc(l.codigo)}</b><span>${esc(datoTile(l))}</span><span>${precioDe(l) ? "$" + Math.round(precioDe(l) / 1000) + "k" : "s/precio"}</span></button>`).join("") + `</div></div>`;
     }
     h += `</div></div>`;
   }
@@ -831,6 +854,7 @@ function abrirLocal(id){
    <div class="tres"><div><label for="d-codigo">Código</label><input id="d-codigo" value="${esc(l.codigo)}"></div><div><label for="d-grupo">${esc(N.grupo)}</label><select id="d-grupo">${opcionesGrupo(l.planta)}</select><input id="d-grupo-nuevo" placeholder="Código del nuevo ${esc(N.grupo.toLowerCase())}" value="${esc(gruposUnidad().includes(l.planta) ? "" : l.planta)}" style="margin-top:6px" ${gruposUnidad().includes(l.planta) ? "hidden" : ""}></div><div><label for="d-sub">${esc(N.subgrupo)}</label><input id="d-sub" value="${esc(l.nave ?? "")}"></div></div>
    <div class="tres"><div><label for="d-m2">${tipo === "barrio" ? "Superficie m²" : "Sup. total m²"}</label><input id="d-m2" type="number" step="0.01" value="${esc(l.m2)}"></div><div><label for="d-usd">USD por m²</label><input id="d-usd" type="number" step="50" value="${esc(l.usdM2 ?? "")}"></div><div><label for="d-pl">Precio fijo USD</label><input id="d-pl" type="number" step="1000" value="${esc(l.precioLista ?? "")}" placeholder="opcional"></div></div>
    <div class="muted" style="font-size:12px;margin-top:4px">Precio: <b id="d-precio">${usd(precioDe(l))}</b> · si cargás precio fijo, se usa ese en lugar de m² × USD/m².</div>
+   ${txtTipos(l) ? `<div class="muted" style="font-size:12px;margin-top:6px">Lista por tipo (solo lectura): ${esc(txtTipos(l))}</div>` : ""}
    <div class="tres">${(CAMPOS_TIPO[tipo] || []).map(campo).join("")}</div>
    <div class="dos"><div><label for="d-estado">Estado</label><select id="d-estado">${Object.entries(ESTADOS).map(([k, n]) => `<option value="${k}" ${l.estado === k ? "selected" : ""}>${n}</option>`).join("")}</select></div><div><label for="d-cliente">Cliente</label><input id="d-cliente" value="${esc(l.cliente)}"></div></div>
    <label for="d-notas">Notas</label><textarea id="d-notas" rows="2">${esc(l.notas)}</textarea>
