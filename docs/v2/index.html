@@ -538,6 +538,19 @@ const OPS = {
   async borrarCliente(id){ const { error } = await sb.from("clientes").delete().eq("id", id); if (error) throw error; return {}; },
   async generarPlan(resId, ant, vAnt, n, monto, primer){ const { error } = await sb.rpc("generar_plan", { p_reserva: resId, p_anticipo: ant || 0, p_venc_anticipo: vAnt || null, p_cuotas: n || 0, p_monto_cuota: monto || 0, p_primer: primer }); if (error) throw error; return {}; },
   async registrarPago(cuotaId, monto, fecha, nota){ const { error } = await sb.rpc("registrar_pago", { p_cuota: cuotaId, p_monto: monto, p_fecha: fecha, p_nota: nota || "" }); if (error) throw error; return {}; },
+  /* Elimina un proyecto: la base borra en cascada unidades, presupuestos, reservas (y sus cuotas), archivos e historial.
+     Los clientes se borran antes (su vínculo con el proyecto no es en cascada) y al final los archivos del almacenamiento. */
+  async borrarProyecto(id){
+    const arch = await sb.from("archivos").select("ruta").eq("proyecto_id", id); if (arch.error) throw arch.error;
+    const cl = await sb.from("clientes").delete().eq("proyecto_id", id); if (cl.error) throw cl.error;
+    const { data, error } = await sb.from("proyectos").delete().eq("id", id).select("id"); if (error) throw error;
+    if (!data || !data.length) throw new Error("No se pudo eliminar el proyecto (sin permiso)");
+    const rutas = (arch.data || []).map(a => a.ruta);
+    for (let i = 0; i < rutas.length; i += 100) await sb.storage.from("archivos").remove(rutas.slice(i, i + 100));
+    await sb.storage.from("publico").remove([`proyectos/${id}.jpg`]);
+    if (S.pid === id) { S.pid = null; }
+    return {};
+  },
   async guardarConfig(clave, valor){ const { error } = await sb.from("config").upsert({ clave, valor }, { onConflict: "clave" }); if (error) throw error; await sb.rpc("registrar", { p_texto: "Configuración: " + clave + " = " + JSON.stringify(valor), p_unidad: null, p_proyecto: null }); return {}; }
 };
 async function guardar(fn, args, msg, boton){
@@ -1052,10 +1065,26 @@ function editorProyecto(id){
       <label for="pf-domv">Domicilio de la vendedora</label><input id="pf-domv" value="${esc(d.domicilioVendedora || "")}" placeholder="la calle …">
       <div class="tres"><div><label for="pf-mres">Reserva USD</label><input id="pf-mres" type="number" value="${esc(d.montoReserva ?? 10000)}"></div><div><label for="pf-dias">Días para el boleto</label><input id="pf-dias" type="number" value="${esc(d.diasBoleto ?? 10)}"></div><div><label for="pf-hres">Honorarios % reserva</label><input id="pf-hres" type="number" step="0.5" value="${esc(d.honorarios ?? 3)}"></div></div>
     </details>
-    <div class="pie"><button class="prim" id="pf-ok">${id ? "Guardar proyecto" : "Crear proyecto"}</button>${id ? "" : `<button id="pf-x">Cancelar</button>`}</div></div>`;
+    <div class="pie"><button class="prim" id="pf-ok">${id ? "Guardar proyecto" : "Crear proyecto"}</button>${id ? "" : `<button id="pf-x">Cancelar</button>`}${id && esAdmin() ? `<button class="peligro" id="pf-borrar">Eliminar proyecto</button>` : ""}</div>
+    <div id="pf-borrar-caja"></div></div>`;
   if (cont) cont.innerHTML = html; else abrirDrawer(html, "min(720px,100%)");
   const sel = $("#pf-tipo"); sel.onchange = () => { const n = NIVELES_DEF[sel.value]; $("#pf-g").value = n.grupo; $("#pf-s").value = n.subgrupo; $("#pf-u").value = n.unidad; };
   const x = $("#pf-x"); if (x) x.onclick = cerrarDrawer;
+  const bb = $("#pf-borrar");
+  if (bb) bb.onclick = () => {
+    const d = S.todo || {}, n = arr => (arr || []).filter(o => (o.pid || o.proyecto_id) === id).length;
+    const caja = $("#pf-borrar-caja");
+    caja.innerHTML = `<div class="form" style="margin-top:14px;border:1px solid var(--ven);border-radius:8px;padding:12px">
+      <b>Eliminar “${esc(p.nombre)}” y todo lo que tiene</b>
+      <div class="muted" style="margin:6px 0">Se borran definitivamente ${n(d.unidades)} ${esc(plural(nv.unidad).toLowerCase())}, ${n(d.presus)} presupuestos, ${n(d.reservas)} reservas con sus cuotas, ${n(d.clientes)} clientes, las fotos y planos subidos y el historial del proyecto. No se puede deshacer. Si solo querés sacarlo de la lista, elegí Estado: Archivado.</div>
+      <label for="pf-borrar-nom">Para confirmar, escribí el nombre del proyecto</label><input id="pf-borrar-nom" autocomplete="off" placeholder="${esc(p.nombre)}">
+      <div class="pie"><button class="peligro" id="pf-borrar-ok" disabled>Eliminar definitivamente</button><button id="pf-borrar-x">Cancelar</button></div></div>`;
+    const ok = $("#pf-borrar-ok");
+    $("#pf-borrar-nom").oninput = e => { ok.disabled = e.target.value.trim() !== p.nombre.trim(); };
+    $("#pf-borrar-x").onclick = () => { caja.innerHTML = ""; };
+    ok.onclick = async e => { if (await guardar("borrarProyecto", [id], `Proyecto “${p.nombre}” eliminado`, e.target)) ir("proyectos"); };
+    $("#pf-borrar-nom").focus();
+  };
   $("#pf-ok").onclick = async e => {
     const v = s => $(s).value.trim(); if (!v("#pf-nom")) { toast("Poné el nombre del proyecto"); return; }
     const campos = { nombre: v("#pf-nom"), tipo: v("#pf-tipo"), direccion: v("#pf-dir"), localidad: v("#pf-loc"), desarrolladora: v("#pf-des"), descripcion: v("#pf-desc"), estado: v("#pf-est"),
