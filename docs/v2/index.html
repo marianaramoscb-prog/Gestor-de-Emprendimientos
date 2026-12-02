@@ -883,7 +883,8 @@ function preciosTipo(l){
 function txtTipos(l){
   const t = preciosTipo(l), partes = [];
   if (t.reventa) partes.push(`Reventa ${usd(t.reventa.precio_usd)}${t.reventa.disposicion ? " · " + t.reventa.disposicion : ""}`);
-  if (t.financiado) partes.push(`Financiado ${usd(t.financiado.precio_usd)} (anticipo ${usd(t.financiado.anticipo_usd)}, ${t.financiado.cuotas} cuotas de ${usd(t.financiado.cuota_usd)})`);
+  if (t.financiado) { const f = t.financiado;
+    partes.push(`Financiado ${usd(f.precio_usd)} (anticipo ${usd(f.anticipo_usd)}, ${f.cuotas} cuotas de ${usd(f.cuota_usd)})${f.contado_usd ? " · Contado " + usd(f.contado_usd) : ""}${f.sector ? " · Sector " + f.sector : ""}`); }
   return partes.join(" · ");
 }
 function claseTipo(l){ const t = preciosTipo(l); return t.reventa ? "rev" : t.financiado ? "fin" : "sin"; }
