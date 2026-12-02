@@ -1065,11 +1065,18 @@ function editorProyecto(id){
       <label for="pf-domv">Domicilio de la vendedora</label><input id="pf-domv" value="${esc(d.domicilioVendedora || "")}" placeholder="la calle …">
       <div class="tres"><div><label for="pf-mres">Reserva USD</label><input id="pf-mres" type="number" value="${esc(d.montoReserva ?? 10000)}"></div><div><label for="pf-dias">Días para el boleto</label><input id="pf-dias" type="number" value="${esc(d.diasBoleto ?? 10)}"></div><div><label for="pf-hres">Honorarios % reserva</label><input id="pf-hres" type="number" step="0.5" value="${esc(d.honorarios ?? 3)}"></div></div>
     </details>
-    <div class="pie"><button class="prim" id="pf-ok">${id ? "Guardar proyecto" : "Crear proyecto"}</button>${id ? "" : `<button id="pf-x">Cancelar</button>`}${id && esAdmin() ? `<button class="peligro" id="pf-borrar">Eliminar proyecto</button>` : ""}</div>
+    <div class="pie"><button class="prim" id="pf-ok">${id ? "Guardar proyecto" : "Crear proyecto"}</button>${id ? "" : `<button id="pf-x">Cancelar</button>`}${id && esAdmin() ? `<button id="pf-archivar">${p.estado === "archivado" ? "Reactivar proyecto" : "Archivar proyecto"}</button><button class="peligro" id="pf-borrar">Eliminar proyecto</button>` : ""}</div>
     <div id="pf-borrar-caja"></div></div>`;
   if (cont) cont.innerHTML = html; else abrirDrawer(html, "min(720px,100%)");
   const sel = $("#pf-tipo"); sel.onchange = () => { const n = NIVELES_DEF[sel.value]; $("#pf-g").value = n.grupo; $("#pf-s").value = n.subgrupo; $("#pf-u").value = n.unidad; };
   const x = $("#pf-x"); if (x) x.onclick = cerrarDrawer;
+  const ba = $("#pf-archivar");
+  if (ba) ba.onclick = async e => {
+    const archivar = p.estado !== "archivado";
+    const r = await guardar("guardarProyecto", [id, { estado: archivar ? "archivado" : "activo" }],
+      archivar ? `“${p.nombre}” archivado: no aparece en la lista (tildá “Ver archivados” para verlo)` : `“${p.nombre}” reactivado`, e.target);
+    if (r && archivar) ir("proyectos");
+  };
   const bb = $("#pf-borrar");
   if (bb) bb.onclick = () => {
     const d = S.todo || {}, n = arr => (arr || []).filter(o => (o.pid || o.proyecto_id) === id).length;
