@@ -1405,7 +1405,11 @@ function editorPresu(base){
     const nuevo=S.presus.find(x=>x.id===info.id); if(nuevo) verPresu(nuevo); };
   ed.scrollIntoView({behavior:"smooth",block:"start"});
 }
-$("#btn-nuevo-presu").onclick=()=>editorPresu(null);
+/* Botón de arriba: con el editor abierto guarda el presupuesto; si no, abre uno nuevo */
+const editorAbierto=()=>!$("#presu-editor").hidden&&!!$("#p-guardar");
+$("#btn-nuevo-presu").onclick=()=>{ if(editorAbierto()) $("#p-guardar").click(); else editorPresu(null); };
+new MutationObserver(()=>{ $("#btn-nuevo-presu").textContent=editorAbierto()?"Guardar presupuesto":"Nuevo presupuesto"; })
+  .observe($("#presu-editor"),{attributes:true,attributeFilter:["hidden"],childList:true});
 
 /* ---------- reservas ---------- */
 function reservarDesdePresu(p){
