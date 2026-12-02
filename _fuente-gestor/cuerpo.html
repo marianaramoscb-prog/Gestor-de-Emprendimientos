@@ -212,6 +212,7 @@ a.btn{text-decoration:none;display:inline-block}
 
   <section class="vista" id="v-admin" hidden>
     <div class="barra"><h2>Administración</h2><span class="muted">Dá acceso a quienes se registraron y elegí qué pueden hacer y ver.</span></div>
+    <h3 class="sec-t">Módulos</h3><div id="adm-mod"></div>
     <h3 class="sec-t">Equipo</h3><div id="adm-equipo"></div>
     <h3 class="sec-t">Perfiles de acceso</h3><div class="muted" style="margin-bottom:8px">Cada perfil define qué puede hacer cada persona. Los proyectos a los que accede se eligen en la tabla de Equipo.</div><div id="adm-acc"></div>
   </section>
@@ -335,22 +336,25 @@ async function leerTodo(){
     sb.from("perfiles").select("id,nombre,telefono,email,rol,activo,creado,acceso_id").order("creado"),
     sb.from("clientes").select("*").order("actualizado", { ascending: false }),
     sb.from("cuotas").select("*").order("vencimiento"),
-    sb.from("perfiles_acceso").select("*").order("orden")
+    sb.from("perfiles_acceso").select("*").order("orden"),
+    sb.from("config").select("clave,valor")
   ]);
-  const err = q.find(r => r.error); if (err) throw err.error;
-  const [pr, un, pre, re, hi, pe, cl, cu, ac] = q.map(r => r.data);
+  /* config es opcional: si no se puede leer, el sistema carga igual con los valores por defecto */
+  const err = q.slice(0, 9).find(r => r.error); if (err) throw err.error;
+  const [pr, un, pre, re, hi, pe, cl, cu, ac, cf] = q.map(r => r.data);
   return {
     proyectos: pr,
     unidades: un.map(mapUnidad),
     presus: pre.map(p => ({ id: p.id, pid: p.proyecto_id, clienteId: p.cliente_id, numero: nroTxt(p.nro), fecha: p.fecha || "", cliente: p.cliente, contacto: p.contacto, vigencia: p.vigencia || "", estado: p.estado, notas: p.notas, items: p.items || [], cond: { anticipoPct: 30, cuotas: 36, honorariosPct: 4, certificacionArs: 0, ...(p.cond || {}) }, asesor: p.asesor })),
     reservas: re.map(r => ({ id: r.id, pid: r.proyecto_id, clienteId: r.cliente_id, fecha: r.fecha, localId: r.unidad_id, codigo: r.codigo, cliente: r.cliente, contacto: r.contacto, precio: +r.precio || 0, sena: +r.sena || 0, vence: r.vence || "", estado: r.estado, presupuesto: r.presupuesto_nro, notas: r.notas, cerrada: r.cerrada || "", asesor: r.asesor, documento: r.documento })),
     hist: hi.map(h => ({ ts: new Date(h.ts).toLocaleString("sv-SE").replace(" ", "T"), texto: h.texto, localId: h.unidad_id, pid: h.proyecto_id, por: h.usuario })),
-    equipo: pe.map(p => ({ ...p, permisos: ((ac || []).find(a => a.id === p.acceso_id) || {}).permisos || [] })), accesos: ac || [], clientes: cl, cuotas: cu.map(c => ({ ...c, monto: +c.monto, pagado: +c.pagado }))
+    equipo: pe.map(p => ({ ...p, permisos: ((ac || []).find(a => a.id === p.acceso_id) || {}).permisos || [] })), accesos: ac || [], clientes: cl, cuotas: cu.map(c => ({ ...c, monto: +c.monto, pagado: +c.pagado })),
+    config: Object.fromEntries((cf || []).map(c => [c.clave, c.valor]))
   };
 }
 function aplicar(d, deCopia){
   if (!deCopia) { try { localStorage.setItem("gd-datos", JSON.stringify(d)); } catch (e) {} }
-  S.todo = d; S.proyectos = d.proyectos; S.equipo = d.equipo || []; S.accesos = d.accesos || [];
+  S.todo = d; S.proyectos = d.proyectos; S.equipo = d.equipo || []; S.accesos = d.accesos || []; S.config = d.config || {};
   S.asesores = S.equipo.filter(p => p.activo).map(p => ({ id: p.id, nombre: p.nombre || p.email, telefono: p.telefono, email: p.email }));
   const mio = S.equipo.find(p => p.id === S.uid); if (mio) S.perfil = mio;
   S.cargado = true;
@@ -404,7 +408,8 @@ const OPS = {
   async guardarCliente(id, campos){ const q = id ? sb.from("clientes").update({ ...campos, actualizado: new Date().toISOString() }).eq("id", id).select().single() : sb.from("clientes").insert({ ...campos, proyecto_id: S.pid }).select().single(); const { data, error } = await q; if (error) throw error; return { id: data.id }; },
   async borrarCliente(id){ const { error } = await sb.from("clientes").delete().eq("id", id); if (error) throw error; return {}; },
   async generarPlan(resId, ant, vAnt, n, monto, primer){ const { error } = await sb.rpc("generar_plan", { p_reserva: resId, p_anticipo: ant || 0, p_venc_anticipo: vAnt || null, p_cuotas: n || 0, p_monto_cuota: monto || 0, p_primer: primer }); if (error) throw error; return {}; },
-  async registrarPago(cuotaId, monto, fecha, nota){ const { error } = await sb.rpc("registrar_pago", { p_cuota: cuotaId, p_monto: monto, p_fecha: fecha, p_nota: nota || "" }); if (error) throw error; return {}; }
+  async registrarPago(cuotaId, monto, fecha, nota){ const { error } = await sb.rpc("registrar_pago", { p_cuota: cuotaId, p_monto: monto, p_fecha: fecha, p_nota: nota || "" }); if (error) throw error; return {}; },
+  async guardarConfig(clave, valor){ const { error } = await sb.from("config").upsert({ clave, valor }, { onConflict: "clave" }); if (error) throw error; await sb.rpc("registrar", { p_texto: "Configuración: " + clave + " = " + JSON.stringify(valor), p_unidad: null, p_proyecto: null }); return {}; }
 };
 async function guardar(fn, args, msg, boton){
   if (boton) boton.disabled = true; document.body.classList.add("cargando"); toast("Guardando…");
@@ -590,10 +595,13 @@ $("#yo").onclick = () => misDatos();
 
 /* ---------- permisos del usuario ---------- */
 const can = p => !!(S.perfil && S.perfil.activo && (S.perfil.permisos || []).includes(p));
+/* módulo de cobranzas: se prende o apaga para todos desde Administración (config.cobranzas.visible) */
+const cobranzasOn = () => !(S.config && S.config.cobranzas && S.config.cobranzas.visible === false);
 function aplicarPermisos(){
   const v=(sel,ok)=>{ const el=document.querySelector(sel); if(el) el.hidden=!ok; };
   v('nav.tabs button[data-v="admin"]', esAdmin());
-  v('nav.tabs button[data-v="cobranzas"]', can("cobranzas_ver"));
+  v('nav.tabs button[data-v="cobranzas"]', can("cobranzas_ver") && cobranzasOn());
+  if (S.vista === "cobranzas" && !cobranzasOn()) setTimeout(() => ir("locales"));
   v('#btn-nuevo-presu', can("presupuestos_crear"));
   v('#btn-nueva-res', can("reservar"));
   v('#btn-nuevo-cli', can("clientes_cargar"));
@@ -704,7 +712,7 @@ function renderProyectos(){
       <h3>${esc(p.nombre)}</h3><div class="muted">${esc([p.localidad, p.desarrolladora].filter(Boolean).join(" · ") || "—")}</div>
       <div class="pbar" title="${pct}% vendido o reservado"><i class="v" style="width:${s.n ? s.g.vendido.length / s.n * 100 : 0}%"></i><i class="r" style="width:${s.n ? s.g.reservado.length / s.n * 100 : 0}%"></i></div>
       <div class="pnums"><div><b class="c-disp">${s.g.disponible.length}</b><span>disponibles</span></div><div><b class="c-res">${s.g.reservado.length}</b><span>reservadas</span></div><div><b class="c-ven">${s.g.vendido.length}</b><span>vendidas</span></div><div><b>${s.n}</b><span>${esc(plural((p.niveles && p.niveles.unidad) || (NIVELES_DEF[p.tipo] || NIVELES_DEF.otro).unidad).toLowerCase())}</span></div></div>
-      <div class="muted pfoot">${usd(s.tot(s.g.disponible))} disponible${s.cli ? ` · ${s.cli} cliente${s.cli > 1 ? "s" : ""} en curso` : ""}${s.venc.length ? ` · <span class="aviso">${s.venc.length} cuotas vencidas</span>` : ""}</div>
+      <div class="muted pfoot">${usd(s.tot(s.g.disponible))} disponible${s.cli ? ` · ${s.cli} cliente${s.cli > 1 ? "s" : ""} en curso` : ""}${s.venc.length && cobranzasOn() ? ` · <span class="aviso">${s.venc.length} cuotas vencidas</span>` : ""}</div>
     </button>`; }).join("");
 }
 $("#proy-lista").addEventListener("click", e => { const b = e.target.closest(".pcard"); if (b) ir("locales", b.dataset.pid); });
@@ -1009,6 +1017,13 @@ function proyChk(clase,lista,dis){ const pr=(S.todo&&S.todo.proyectos)||[]; cons
   return `<div class="proy-sel"><label class="chk-in"><input type="checkbox" class="${clase}-todos" ${todos?"checked":""} ${dis?"disabled":""}> Todos los proyectos</label>${pr.map(p=>`<label class="chk-in"><input type="checkbox" class="${clase}-pro" value="${esc(p.id)}" ${(lista||[]).includes(p.id)?"checked":""} ${dis?"disabled":""}> ${esc(p.nombre)}</label>`).join("")}</div>`; }
 function renderAdmin(){
   const eq=$("#adm-equipo"); if(!eq || !esAdmin()) return;
+  const mod=$("#adm-mod");
+  if(mod){
+    mod.innerHTML=`<label class="chk-in"><input type="checkbox" id="adm-cob" ${cobranzasOn()?"checked":""}> Mostrar el control de cobranzas</label><div class="muted" style="font-size:12px;margin:4px 0 8px">Pestaña Cobranzas, planes de pago de las reservas y avisos de cuotas vencidas. Si lo destildás, se oculta para todo el equipo; los datos no se borran.</div>`;
+    $("#adm-cob").onchange=async e=>{ const ok=e.target.checked;
+      if(!(await guardar("guardarConfig",["cobranzas",{visible:ok}],ok?"Cobranzas visibles":"Cobranzas ocultas",e.target))) e.target.checked=!ok;
+      else e.target.disabled=false; };
+  }
   const acc=S.accesos||[];
   const lista=[...(S.equipo||[])].sort((a,b)=>Number(b.activo)-Number(a.activo)||String(a.nombre||a.email).localeCompare(String(b.nombre||b.email)));
   eq.innerHTML = lista.length ? `<div class="tabla"><table><thead><tr><th>Persona</th><th>Estado</th><th>Perfil de acceso</th><th>Admin</th><th></th></tr></thead><tbody>${lista.map(x=>`<tr data-id="${esc(x.id)}">
@@ -1376,7 +1391,7 @@ function renderReservas(){
    <td>${r.asesor?esc(r.asesor):"—"}${contactoTxt(asesorDe(r.asesor))?`<div class="muted">${esc(contactoTxt(asesorDe(r.asesor)))}</div>`:""}</td>
    <td class="num">${usd(r.precio)}</td><td class="num">${r.sena?usd(r.sena):"—"}</td><td>${fmtF(r.vence)}${r.estado==="activa"&&r.vence&&r.vence<hoy?`<div class="aviso">Vencida</div>`:""}</td>
    <td><span class="pill p-${esc(r.estado)}">${EST_RES[r.estado]||esc(r.estado)}</span></td>
-   <td><div class="acc"><button data-a="doc" data-id="${esc(r.id)}">Documento</button>${r.estado==="firmada"&&can("plan_pagos")?`<button data-a="plan" data-id="${esc(r.id)}">Plan de pagos${S.cuotas.some(c=>c.reserva_id===r.id)?" ✓":""}</button>`:""}${r.estado==="activa"&&can("firmar_reservas")?`<button data-a="firmada" data-id="${esc(r.id)}">Firmó boleto</button><button class="peligro" data-a="caida" data-id="${esc(r.id)}">Se cayó</button>`:""}</div></td></tr>`).join("")}</tbody></table>`;
+   <td><div class="acc"><button data-a="doc" data-id="${esc(r.id)}">Documento</button>${r.estado==="firmada"&&can("plan_pagos")&&cobranzasOn()?`<button data-a="plan" data-id="${esc(r.id)}">Plan de pagos${S.cuotas.some(c=>c.reserva_id===r.id)?" ✓":""}</button>`:""}${r.estado==="activa"&&can("firmar_reservas")?`<button data-a="firmada" data-id="${esc(r.id)}">Firmó boleto</button><button class="peligro" data-a="caida" data-id="${esc(r.id)}">Se cayó</button>`:""}</div></td></tr>`).join("")}</tbody></table>`;
 }
 $("#res-lista").addEventListener("click",e=>{ const b=e.target.closest("button[data-a]"); if(!b) return; const r=S.reservas.find(x=>x.id===b.dataset.id); if(!r) return;
   if(b.dataset.a==="doc"){ generadorReserva({ids:[String(r.localId)], reserva:r}); return; }
