@@ -326,16 +326,26 @@ $("#salir").onclick = async () => {
 /* Datos: se leen todos los proyectos activos de una vez (el sistema filtra por el proyecto elegido) */
 const mapUnidad = l => ({ id: l.id, pid: l.proyecto_id, codigo: l.codigo, planta: l.grupo, nave: l.subgrupo, tipo: l.tipo, m2: +l.m2 || 0, usdM2: l.usd_m2 == null ? null : +l.usd_m2, precioLista: l.precio_lista == null ? null : +l.precio_lista, precio: l.precio == null ? null : +l.precio,
   estado: l.estado, cliente: l.cliente, rubro: l.rubro, notas: l.notas, orden: l.orden, ambientes: l.ambientes, dormitorios: l.dormitorios, banos: l.banos, m2Cub: l.m2_cubiertos, m2Semi: l.m2_semicubiertos, m2Ter: l.m2_terreno, frente: l.frente, fondo: l.fondo, orientacion: l.orientacion, cochera: l.cochera, extras: l.extras || {} });
+/* Supabase devuelve como máximo 1000 filas por consulta: las tablas que pueden crecer se leen por páginas */
+async function todas(consulta){
+  let filas = [];
+  for (let desde = 0; ; desde += 1000) {
+    const r = await consulta().range(desde, desde + 999);
+    if (r.error) return r;
+    filas = filas.concat(r.data || []);
+    if (!r.data || r.data.length < 1000) return { data: filas, error: null };
+  }
+}
 async function leerTodo(){
   const q = await Promise.all([
     sb.from("proyectos").select("*").order("orden").order("creado"),
-    sb.from("unidades").select("*").order("orden"),
-    sb.from("presupuestos").select("*").order("nro", { ascending: false }),
-    sb.from("reservas").select("*").order("fecha", { ascending: false }),
+    todas(() => sb.from("unidades").select("*").order("orden").order("id")),
+    todas(() => sb.from("presupuestos").select("*").order("nro", { ascending: false })),
+    todas(() => sb.from("reservas").select("*").order("fecha", { ascending: false }).order("id")),
     sb.from("historial").select("ts,texto,unidad_id,proyecto_id,usuario").order("id", { ascending: false }).limit(600),
     sb.from("perfiles").select("id,nombre,telefono,email,rol,activo,creado,acceso_id").order("creado"),
-    sb.from("clientes").select("*").order("actualizado", { ascending: false }),
-    sb.from("cuotas").select("*").order("vencimiento"),
+    todas(() => sb.from("clientes").select("*").order("actualizado", { ascending: false }).order("id")),
+    todas(() => sb.from("cuotas").select("*").order("vencimiento").order("id")),
     sb.from("perfiles_acceso").select("*").order("orden"),
     sb.from("config").select("clave,valor")
   ]);
