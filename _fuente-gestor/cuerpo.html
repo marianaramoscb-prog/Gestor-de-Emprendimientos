@@ -722,7 +722,8 @@ function renderProyectos(){
       <h3>${esc(p.nombre)}</h3><div class="muted">${esc([p.localidad, p.desarrolladora].filter(Boolean).join(" · ") || "—")}</div>
       <div class="pbar" title="${pct}% vendido o reservado"><i class="v" style="width:${s.n ? s.g.vendido.length / s.n * 100 : 0}%"></i><i class="r" style="width:${s.n ? s.g.reservado.length / s.n * 100 : 0}%"></i></div>
       <div class="pnums"><div><b class="c-disp">${s.g.disponible.length}</b><span>disponibles</span></div><div><b class="c-res">${s.g.reservado.length}</b><span>reservadas</span></div><div><b class="c-ven">${s.g.vendido.length}</b><span>vendidas</span></div><div><b>${s.n}</b><span>${esc(plural((p.niveles && p.niveles.unidad) || (NIVELES_DEF[p.tipo] || NIVELES_DEF.otro).unidad).toLowerCase())}</span></div></div>
-      <div class="muted pfoot">${usd(s.tot(s.g.disponible))} disponible${s.cli ? ` · ${s.cli} cliente${s.cli > 1 ? "s" : ""} en curso` : ""}${s.venc.length && cobranzasOn() ? ` · <span class="aviso">${s.venc.length} cuotas vencidas</span>` : ""}</div>
+      ${(() => { const pie = [s.cli ? `${s.cli} cliente${s.cli > 1 ? "s" : ""} en curso` : "", s.venc.length && cobranzasOn() ? `<span class="aviso">${s.venc.length} cuotas vencidas</span>` : ""].filter(Boolean);
+        return pie.length ? `<div class="muted pfoot">${pie.join(" · ")}</div>` : ""; })()}
     </button>`; }).join("");
 }
 $("#proy-lista").addEventListener("click", e => { const b = e.target.closest(".pcard"); if (b) ir("locales", b.dataset.pid); });
