@@ -373,13 +373,18 @@ function aplicar(d, deCopia){
   $("#conn").textContent = deCopia ? "Mostrando los últimos datos de este dispositivo · actualizando…" : "Datos al día · " + new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" }) + (S.perfil ? " · " + (S.perfil.nombre || S.perfil.email) : "");
   renderTodo(); if (!deCopia) cargarPortadas();
 }
+/* Cuotas a mostrar de un proyecto: si la reserva se cayó, sus cuotas sin pagar dejan de contar como deuda */
+function cuotasVigentes(d, pid){
+  const caidas = new Set((d.reservas || []).filter(r => r.estado === "caida").map(r => r.id));
+  return (d.cuotas || []).filter(c => c.proyecto_id === pid && (!caidas.has(c.reserva_id) || c.pagado >= c.monto - 0.005));
+}
 /* Deja en S.locales, S.presus, etc. solo lo del proyecto abierto */
 function filtrarProyecto(){
   const d = S.todo || { unidades: [], presus: [], reservas: [], hist: [], clientes: [], cuotas: [] }, pid = S.pid;
   S.locales = {}; d.unidades.filter(u => u.pid === pid).forEach(u => S.locales[u.id] = u);
   S.presus = d.presus.filter(x => x.pid === pid); S.reservas = d.reservas.filter(x => x.pid === pid);
   S.hist = d.hist.filter(x => x.pid === pid); S.clientes = (d.clientes || []).filter(x => x.proyecto_id === pid);
-  S.cuotas = (d.cuotas || []).filter(x => x.proyecto_id === pid);
+  S.cuotas = cuotasVigentes(d, pid);
   const p = P(); S.cond = { anticipoPct: 30, cuotas: 36, honorariosPct: 4, certificacionArs: 0, vigenciaDias: 30, ...((p && p.cond) || {}) };
   calcularPlantas();
 }
@@ -685,7 +690,7 @@ function statsProyecto(pid){
   const us = d.unidades.filter(u => u.pid === pid); const g = { disponible: [], reservado: [], vendido: [], no_disponible: [] };
   us.forEach(u => (g[u.estado] || g.no_disponible).push(u));
   const tot = a => a.reduce((s, u) => s + (u.precio || 0), 0);
-  const hoy = hoyISO(); const venc = (d.cuotas || []).filter(c => c.proyecto_id === pid && c.vencimiento < hoy && c.pagado < c.monto);
+  const hoy = hoyISO(); const venc = cuotasVigentes(d, pid).filter(c => c.vencimiento < hoy && c.pagado < c.monto);
   const cli = (d.clientes || []).filter(c => c.proyecto_id === pid && !["compro", "perdido"].includes(c.estado)).length;
   return { n: us.length, g, tot, venc, cli, resAct: d.reservas.filter(r => r.pid === pid && r.estado === "activa").length };
 }
@@ -1240,7 +1245,7 @@ function renderCobranzas(){
   $("#f-cob").innerHTML = [["proximas", "Vencidas y próximas"], ["vencidas", "Vencidas"], ["pendientes", "Pendientes"], ["pagadas", "Pagadas"], ["todas", "Todas"]].map(([k, n]) => `<button data-k="${k}" aria-pressed="${f === k}">${n}</button>`).join("");
   let lista = cs.filter(c => f === "todas" || (f === "vencidas" ? c.est === "vencida" : f === "pagadas" ? c.est === "pagada" : f === "pendientes" ? c.est !== "pagada" : c.est === "vencida" || (c.est !== "pagada" && c.vencimiento <= en30)));
   if (q) lista = lista.filter(c => (c.cliente + " " + c.codigo + " " + c.concepto).toLowerCase().includes(q));
-  caja.innerHTML = !cs.length ? `<div class="vacio">Todavía no hay planes de pago. Se arman desde <b>Reservas</b>, con el botón “Plan de pagos” de cada boleto firmado.</div>`
+  caja.innerHTML = !cs.length ? `<div class="vacio">Todavía no hay planes de pago. Se arman desde <b>Reservas</b>, con el botón “Plan de pagos” de cada reserva activa o firmada.</div>`
     : lista.length ? `<table><thead><tr><th>Vence</th><th>${esc(unidadLbl())}</th><th>Cliente</th><th>Concepto</th><th class="num">Monto</th><th class="num">Pagado</th><th>Estado</th><th></th></tr></thead><tbody>${lista.map(c => `<tr>
       <td>${fmtF(c.vencimiento)}</td><td><b>${esc(c.codigo)}</b></td><td>${esc(c.cliente)}</td><td>${esc(c.concepto)}${c.notas ? `<div class="muted">${esc(c.notas)}</div>` : ""}</td><td class="num">${usd(c.monto)}</td><td class="num">${c.pagado ? usd(c.pagado) : "—"}${c.fecha_pago ? `<div class="muted">${fmtF(c.fecha_pago)}</div>` : ""}</td>
       <td><span class="pill p-${EST_CUO[c.est][1]}">${EST_CUO[c.est][0]}</span></td><td>${c.est !== "pagada" && can("pagos_registrar") ? `<button data-pagar="${esc(c.id)}">Registrar pago</button>` : ""}</td></tr>`).join("")}</tbody></table>` : `<div class="vacio">No hay cuotas con ese filtro.</div>`;
@@ -1443,7 +1448,7 @@ function renderReservas(){
    <td>${r.asesor?esc(r.asesor):"—"}${contactoTxt(asesorDe(r.asesor))?`<div class="muted">${esc(contactoTxt(asesorDe(r.asesor)))}</div>`:""}</td>
    <td class="num">${usd(r.precio)}</td><td class="num">${r.sena?usd(r.sena):"—"}</td><td>${fmtF(r.vence)}${r.estado==="activa"&&r.vence&&r.vence<hoy?`<div class="aviso">Vencida</div>`:""}</td>
    <td><span class="pill p-${esc(r.estado)}">${EST_RES[r.estado]||esc(r.estado)}</span></td>
-   <td><div class="acc"><button data-a="doc" data-id="${esc(r.id)}">Documento</button>${r.estado==="firmada"&&can("plan_pagos")&&cobranzasOn()?`<button data-a="plan" data-id="${esc(r.id)}">Plan de pagos${S.cuotas.some(c=>c.reserva_id===r.id)?" ✓":""}</button>`:""}${r.estado==="activa"&&can("firmar_reservas")?`<button data-a="firmada" data-id="${esc(r.id)}">Firmó boleto</button><button class="peligro" data-a="caida" data-id="${esc(r.id)}">Se cayó</button>`:""}</div></td></tr>`).join("")}</tbody></table>`;
+   <td><div class="acc"><button data-a="doc" data-id="${esc(r.id)}">Documento</button>${["activa","firmada"].includes(r.estado)&&can("plan_pagos")&&cobranzasOn()?`<button data-a="plan" data-id="${esc(r.id)}">Plan de pagos${S.cuotas.some(c=>c.reserva_id===r.id)?" ✓":""}</button>`:""}${r.estado==="activa"&&can("firmar_reservas")?`<button data-a="firmada" data-id="${esc(r.id)}">Firmó boleto</button><button class="peligro" data-a="caida" data-id="${esc(r.id)}">Se cayó</button>`:""}</div></td></tr>`).join("")}</tbody></table>`;
 }
 $("#res-lista").addEventListener("click",e=>{ const b=e.target.closest("button[data-a]"); if(!b) return; const r=S.reservas.find(x=>x.id===b.dataset.id); if(!r) return;
   if(b.dataset.a==="doc"){ generadorReserva({ids:[String(r.localId)], reserva:r}); return; }
