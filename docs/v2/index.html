@@ -330,10 +330,19 @@ a.btn{text-decoration:none;display:inline-block}
   </section>
 
   <section class="vista" id="v-admin" hidden>
-    <div class="barra"><h2>Administración</h2><span class="muted">Dá acceso a quienes se registraron y elegí qué pueden hacer y ver.</span></div>
+    <div class="barra"><h2>Administración</h2><span class="muted">Creá usuarios, asignales un rol y elegí qué pueden hacer y ver.</span></div>
     <h3 class="sec-t">Módulos</h3><div id="adm-mod"></div>
+    <h3 class="sec-t">Nuevo usuario</h3>
+    <form class="acc-card nuevo" id="adm-nuevo" autocomplete="off" novalidate>
+      <div class="dos"><div><label for="nu-nom">Nombre y apellido</label><input id="nu-nom" autocomplete="off"></div><div><label for="nu-mail">Email</label><input id="nu-mail" type="email" inputmode="email" autocomplete="off"></div></div>
+      <div class="dos"><div><label for="nu-tel">Teléfono / WhatsApp (opcional)</label><input id="nu-tel" type="tel" autocomplete="off"></div><div><label for="nu-acc">Rol</label><select id="nu-acc"></select></div></div>
+      <label for="nu-pass">Contraseña temporal (mínimo 8)</label><div class="acc-cab"><input id="nu-pass" type="text" autocomplete="off"><button type="button" id="nu-gen">Generar</button></div>
+      <label class="chk-in"><input type="checkbox" id="nu-admin"> También puede administrar usuarios y roles</label>
+      <div class="acc-cab" style="margin-top:10px"><button class="prim" id="nu-ok" type="submit">Crear usuario</button></div>
+      <div id="nu-listo" role="status"></div>
+    </form>
     <h3 class="sec-t">Equipo</h3><div id="adm-equipo"></div>
-    <h3 class="sec-t">Perfiles de acceso</h3><div class="muted" style="margin-bottom:8px">Cada perfil define qué puede hacer cada persona. Los proyectos a los que accede se eligen en la tabla de Equipo.</div><div id="adm-acc"></div>
+    <h3 class="sec-t">Roles</h3><div class="muted" style="margin-bottom:8px">Cada rol define qué puede hacer la persona y a qué proyectos accede.</div><div id="adm-acc"></div>
   </section>
 
   <section class="vista" id="v-historial" hidden>
@@ -436,6 +445,7 @@ $("#f-login").addEventListener("submit", async e => {
   b.disabled = false;
 });
 $("#salir").onclick = async () => {
+  $("#adm-nuevo").reset(); $("#nu-listo").innerHTML = "";
   try { localStorage.removeItem("gd-datos"); } catch (e) {}
   await sb.auth.signOut();
   S.cargado = false; S.perfil = null; S.uid = null; S.proyectos = []; S.locales = {}; S.presus = []; S.reservas = []; S.hist = []; S.clientes = []; S.cuotas = [];
@@ -578,7 +588,7 @@ async function iniciarSesion(){
   pintarYo();
   if (!S.perfil.activo || !S.perfil.acceso_id) {
     $("#login").hidden = true; ir("proyectos");
-    $("#proy-lista").innerHTML = `<div class="vacio"><b>${S.perfil.activo ? "Tu cuenta todavía no tiene un perfil de acceso." : "Tu cuenta está pendiente de habilitación."}</b><br>Avisale a un administrador del equipo para que le asigne acceso desde la pestaña Administración. Después recargá esta página.</div>`;
+    $("#proy-lista").innerHTML = `<div class="vacio"><b>${S.perfil.activo ? "Tu cuenta todavía no tiene un rol asignado." : "Tu cuenta está pendiente de habilitación."}</b><br>Avisale a un administrador del equipo para que le asigne acceso desde la pestaña Administración. Después recargá esta página.</div>`;
     $("#conn").textContent = "Cuenta pendiente de habilitación · " + (S.perfil.email || ""); return;
   }
   $("#login").hidden = true;
@@ -1187,6 +1197,30 @@ function wireProy(root,clase){ const todos=root.querySelector("."+clase+"-todos"
 function leerProy(root,clase){ return root.querySelector("."+clase+"-todos").checked ? [] : [...root.querySelectorAll("."+clase+"-pro:checked")].map(c=>c.value); }
 function proyChk(clase,lista,dis){ const pr=(S.todo&&S.todo.proyectos)||[]; const todos=!(lista||[]).length;
   return `<div class="proy-sel"><label class="chk-in"><input type="checkbox" class="${clase}-todos" ${todos?"checked":""} ${dis?"disabled":""}> Todos los proyectos</label>${pr.map(p=>`<label class="chk-in"><input type="checkbox" class="${clase}-pro" value="${esc(p.id)}" ${(lista||[]).includes(p.id)?"checked":""} ${dis?"disabled":""}> ${esc(p.nombre)}</label>`).join("")}</div>`; }
+/* alta de usuarios: la cuenta la crea la función crear-usuario, que vuelve a verificar que quien llama sea admin */
+function claveTemporal(){ const abc="abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789"; let c="";
+  while(c.length<12){ const n=crypto.getRandomValues(new Uint8Array(1))[0]; if(n<abc.length*4) c+=abc[n%abc.length]; } return c; }
+$("#nu-gen").onclick=()=>{ $("#nu-pass").value=claveTemporal(); };
+$("#adm-nuevo").addEventListener("submit",async e=>{
+  e.preventDefault(); const b=$("#nu-ok"); if(b.disabled) return;
+  const d={nombre:$("#nu-nom").value.trim(),email:$("#nu-mail").value.trim().toLowerCase(),telefono:$("#nu-tel").value.trim(),clave:$("#nu-pass").value.trim(),acceso_id:$("#nu-acc").value,admin:$("#nu-admin").checked};
+  if(!d.nombre){ toast("Poné el nombre y apellido"); return; }
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email)){ toast("Ese email no es válido"); return; }
+  if(!d.acceso_id){ toast("Elegí un rol"); return; }
+  if(d.clave.length<8){ toast("La contraseña tiene que tener al menos 8 caracteres"); return; }
+  b.disabled=true; b.textContent="Creando…"; $("#nu-listo").innerHTML="";
+  try{
+    const {error}=await sb.functions.invoke("crear-usuario",{body:d});
+    if(error){ let msg=errTxt(error); try{ msg=(await error.context.json()).error||msg; }catch(_){} toast(msg); return; }
+    const rol=((S.accesos||[]).find(a=>a.id===d.acceso_id)||{}).nombre||"";
+    const txt=`Hola ${d.nombre.split(" ")[0]}, ya tenés acceso al Gestor de Emprendimientos.\n${location.origin+location.pathname}\nEmail: ${d.email}\nContraseña temporal: ${d.clave}\nCuando entres, cambiala desde “Mis datos”.`;
+    e.target.reset(); toast("Usuario creado");
+    $("#nu-listo").innerHTML=`<p><b>${esc(d.nombre)}</b> ya puede entrar${rol?` con el rol <b>${esc(rol)}</b>`:""}. Copiá sus datos de acceso ahora: la contraseña no se vuelve a mostrar.</p><textarea rows="5" readonly aria-label="Datos de acceso">${esc(txt)}</textarea><div class="acc-cab" style="margin-top:6px"><button type="button" id="nu-copiar">Copiar datos de acceso</button></div>`;
+    $("#nu-copiar").onclick=async()=>{ try{ await navigator.clipboard.writeText(txt); toast("Datos copiados"); }catch(_){ $("#nu-listo textarea").select(); toast("Copiá el texto seleccionado"); } };
+    await cargar();
+  } catch(err){ toast(errTxt(err)); }
+  finally{ b.disabled=false; b.textContent="Crear usuario"; }
+});
 function renderAdmin(){
   const eq=$("#adm-equipo"); if(!eq || !esAdmin()) return;
   const mod=$("#adm-mod");
@@ -1197,18 +1231,21 @@ function renderAdmin(){
       else e.target.disabled=false; };
   }
   const acc=S.accesos||[];
+  const nuAcc=$("#nu-acc"), nuVal=nuAcc.value;
+  nuAcc.innerHTML=`<option value="">— elegí un rol —</option>`+acc.map(a=>`<option value="${esc(a.id)}">${esc(a.nombre)}</option>`).join("");
+  if(acc.some(a=>a.id===nuVal)) nuAcc.value=nuVal;
   const lista=[...(S.equipo||[])].sort((a,b)=>Number(b.activo)-Number(a.activo)||String(a.nombre||a.email).localeCompare(String(b.nombre||b.email)));
-  eq.innerHTML = lista.length ? `<div class="tabla"><table><thead><tr><th>Persona</th><th>Estado</th><th>Perfil de acceso</th><th>Admin</th><th></th></tr></thead><tbody>${lista.map(x=>`<tr data-id="${esc(x.id)}">
+  eq.innerHTML = lista.length ? `<div class="tabla"><table><thead><tr><th>Persona</th><th>Estado</th><th>Rol</th><th>Administra usuarios</th><th></th></tr></thead><tbody>${lista.map(x=>`<tr data-id="${esc(x.id)}">
     <td><b>${esc(x.nombre||"(sin nombre)")}</b><div class="muted">${esc(x.email)}</div>${x.telefono?`<div class="muted">${esc(x.telefono)}</div>`:""}</td>
     <td>${x.activo?`<span class="pill p-aceptado">Activo</span>`:`<span class="pill p-reservado">Pendiente</span>`}</td>
-    <td><select class="a-acc"><option value="">— sin perfil —</option>${acc.map(a=>`<option value="${esc(a.id)}" ${x.acceso_id===a.id?"selected":""}>${esc(a.nombre)}</option>`).join("")}</select></td>
+    <td><select class="a-acc"><option value="">— sin rol —</option>${acc.map(a=>`<option value="${esc(a.id)}" ${x.acceso_id===a.id?"selected":""}>${esc(a.nombre)}</option>`).join("")}</select></td>
     <td><label class="chk-in"><input type="checkbox" class="a-rol" ${x.rol==="admin"?"checked":""} ${x.id===S.uid?"disabled":""}> Admin</label></td>
     <td><div class="acc"><button class="prim a-ok">${x.activo?"Guardar":"Dar acceso"}</button>${x.id!==S.uid?`<button class="a-clave">Contraseña temporal</button>`:""}${x.id!==S.uid?`<button class="a-mail">Cambiar email</button>`:""}${x.activo&&x.id!==S.uid?`<button class="peligro a-off">Deshabilitar</button>`:""}</div></td></tr>`).join("")}</tbody></table></div>`
     : `<div class="vacio">Todavía no hay cuentas creadas.</div>`;
   eq.querySelectorAll("tr[data-id]").forEach(tr=>{
     const id=tr.dataset.id;
     tr.querySelector(".a-ok").onclick=async e=>{
-      const perfil=tr.querySelector(".a-acc").value; if(!perfil){ toast("Elegí un perfil de acceso"); return; }
+      const perfil=tr.querySelector(".a-acc").value; if(!perfil){ toast("Elegí un rol"); return; }
       await guardar("cambiarPerfil",[id,{activo:true,acceso_id:perfil,rol:tr.querySelector(".a-rol").checked?"admin":"agente"}],"Acceso guardado",e.target); };
     const off=tr.querySelector(".a-off");
     if(off) off.onclick=async e=>{ if(off.dataset.conf!=="1"){ off.dataset.conf="1"; off.textContent="¿Confirmar?"; return; }
@@ -1247,7 +1284,7 @@ function renderAdmin(){
       <input class="ac-desc" value="${esc(a.descripcion)}" placeholder="Descripción" ${adm?"disabled":""}>
       <h4 class="sub-t">Proyectos a los que accede</h4>${proyChk("ac",a.proyectos||[],adm)}
       <h4 class="sub-t">Permisos</h4><div class="perm-grid">${chk("ac-p",a.permisos||[],adm)}</div></div>`; }).join("")
-    + `<div class="acc-card nuevo"><div class="acc-cab"><input id="ac-n-nom" placeholder="Nombre del perfil (ej: Asesor senior)"><button class="prim" id="ac-n-ok">Crear perfil</button></div><input id="ac-n-desc" placeholder="Descripción">
+    + `<div class="acc-card nuevo"><div class="acc-cab"><input id="ac-n-nom" placeholder="Nombre del rol (ej: Asesor senior)"><button class="prim" id="ac-n-ok">Crear rol</button></div><input id="ac-n-desc" placeholder="Descripción">
       <h4 class="sub-t">Proyectos a los que accede</h4>${proyChk("acn",[],false)}
       <h4 class="sub-t">Permisos</h4><div class="perm-grid">${chk("ac-n-p",[],false)}</div></div>`;
   ac.querySelectorAll(".acc-card[data-id]").forEach(card=>{ const id=card.dataset.id; wireProy(card,"ac");
@@ -1255,15 +1292,15 @@ function renderAdmin(){
       const proy=leerProy(card,"ac"); if(!card.querySelector(".ac-todos").checked && !proy.length){ toast("Elegí al menos un proyecto o “Todos los proyectos”"); return; }
       const campos={descripcion:card.querySelector(".ac-desc").value.trim(), permisos:[...card.querySelectorAll(".ac-p:checked")].map(c=>c.value), proyectos:proy};
       const nom=card.querySelector(".ac-nom"); if(!nom.disabled){ if(!nom.value.trim()){ toast("Poné un nombre"); return; } campos.nombre=nom.value.trim(); }
-      await guardar("guardarAcceso",[id,campos],"Perfil guardado",e.target); };
+      await guardar("guardarAcceso",[id,campos],"Rol guardado",e.target); };
     const del=card.querySelector(".ac-del");
     if(del) del.onclick=async e=>{ if(del.dataset.conf!=="1"){ del.dataset.conf="1"; del.textContent="¿Eliminar? Quienes lo tengan quedan sin acceso"; return; }
-      await guardar("borrarAcceso",[id],"Perfil eliminado",e.target); };
+      await guardar("borrarAcceso",[id],"Rol eliminado",e.target); };
   });
   const nuevo=ac.querySelector(".acc-card.nuevo"); wireProy(nuevo,"acn");
-  $("#ac-n-ok").onclick=async e=>{ const nombre=$("#ac-n-nom").value.trim(); if(!nombre){ toast("Poné un nombre para el perfil"); return; }
+  $("#ac-n-ok").onclick=async e=>{ const nombre=$("#ac-n-nom").value.trim(); if(!nombre){ toast("Poné un nombre para el rol"); return; }
     const proy=leerProy(nuevo,"acn"); if(!nuevo.querySelector(".acn-todos").checked && !proy.length){ toast("Elegí al menos un proyecto o “Todos los proyectos”"); return; }
-    await guardar("guardarAcceso",[null,{nombre,descripcion:$("#ac-n-desc").value.trim(),permisos:[...ac.querySelectorAll(".ac-n-p:checked")].map(c=>c.value),proyectos:proy,orden:50}],"Perfil creado",e.target); };
+    await guardar("guardarAcceso",[null,{nombre,descripcion:$("#ac-n-desc").value.trim(),permisos:[...ac.querySelectorAll(".ac-n-p:checked")].map(c=>c.value),proyectos:proy,orden:50}],"Rol creado",e.target); };
 }
 
 /* ---------- clientes interesados ---------- */
